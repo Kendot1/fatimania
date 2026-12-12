@@ -1,0 +1,172 @@
+# ---------------------------
+# Dependencies
+# ---------------------------
+node_modules/
+.pnpm-store/
+.npm/
+.pnp
+.pnp.js
+
+# ---------------------------
+# Build Outputs
+# ---------------------------
+dist/
+dist-ssr/
+build/
+out/
+*.tsbuildinfo
+
+# ---------------------------
+# Environment Variables
+# ---------------------------
+.env
+.env.*
+*.env
+
+# Allow safe environment templates
+!.env.example
+!.env.*.example
+!.env.template
+!.env.sample
+
+# ---------------------------
+# Logs
+# ---------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---------------------------
+# Vite
+# ---------------------------
+.vite/
+.vite-temp/
+*.local
+
+# ---------------------------
+# Cache
+# ---------------------------
+.cache/
+.turbo/
+.eslintcache
+.prettiercache
+.parcel-cache/
+.temp/
+.tmp/
+tmp/
+
+# ---------------------------
+# Testing
+# ---------------------------
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+blob-report/
+*.lcov
+
+# ---------------------------
+# Supabase
+# ---------------------------
+supabase/.branches/
+supabase/.temp/
+.supabase/
+
+# Local database backups
+*.dump
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+
+# ---------------------------
+# Security & Credentials
+# ---------------------------
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+service-account.json
+secrets/
+.env.keys
+
+# ---------------------------
+# Codex - Local State Only
+# ---------------------------
+.codex/auth.json
+.codex/history.jsonl
+.codex/sessions/
+.codex/archived_sessions/
+.codex/log/
+.codex/tmp/
+
+# ---------------------------
+# Spec Kit - Local State
+# ---------------------------
+.specify/feature.json
+
+# Keep specifications, constitution,
+# skills, templates, and custom agents tracked.
+
+# ---------------------------
+# Python & AI Development
+# ---------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# ---------------------------
+# Deployment
+# ---------------------------
+.vercel/
+.netlify/
+.wrangler/
+
+# ---------------------------
+# IDE & Editors
+# ---------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.iml
+
+# ---------------------------
+# Operating Systems
+# ---------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.AppleDouble
+.LSOverride
+
+# ---------------------------
+# Temporary Files
+# ---------------------------
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
