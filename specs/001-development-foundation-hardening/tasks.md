@@ -49,7 +49,7 @@ The owner approved independent frontend and backend development commands in plac
 - [X] T016 [US2] Move the existing health route from `apps/api/src/index.ts` to `apps/api/src/app.ts`, preserving status and JSON response while keeping server startup out of app imports; rerun the health test from T015 and require it to pass.
 - [X] T017 [US2] Validate actual test counts, controlled assertion failure and zero-discovery failure for both app scripts in `apps/web/package.json` and `apps/api/package.json` using an isolated verification copy.
 - [X] T018 [US2] Add `.github/workflows/ci.yml` for pull requests and pushes to main, reporting frozen install, lint, typecheck, test and build outcomes with failure propagation and minimal permissions; no production secrets.
-- [X] T019 [US2] Observe successful and controlled failing runs of `.github/workflows/ci.yml` when CI access is available; record blocked status instead of claiming success otherwise. Final PR Actions run 49265029822 passed all required checks for the exact approved commit, recorded below. Prior controlled failing-check evidence remains from the isolated draft PR run below.
+- [X] T019 [US2] Observe successful and controlled failing runs of `.github/workflows/ci.yml` when CI access is available; final PR run `49265342032` passed required checks on current PR head `13d56bb294fbde33550ba7550481296b916adb7e`, and prior isolated controlled failure is documented below.
 
 ## Phase 5: User Story 3 — Configure and verify local services safely (P1)
 
@@ -73,17 +73,17 @@ The owner approved independent frontend and backend development commands in plac
 
 ## Phase 7: Polish and cross-cutting
 
-- [X] T028 Run frozen install, root lint, typecheck, test, format-check and build; remaining quickstart checks are documented per result evidence. Evidence: frozen install reported lockfile unchanged; lint, typecheck, test (web 1/API 2), format:check and build all passed. Fresh independent startup/direct/proxy checks passed per Revision verification. Exact-checkpoint clean checkout and current-revision CI remain pending owner-approved commit.
-- [X] T029 Review the scope-adjusted plan, workspace/lockfile impact and owner approval gates; report remaining post-checkpoint steps. Review confirms no dependency/lockfile changes from this revision. Fresh-checkout verification and current-revision GitHub Actions results are owner-approved post-checkpoint checks.
+- [X] T028 Run frozen install, root lint, typecheck, test, format-check and build; frozen install preserved lockfile and lint, typecheck, tests (web 1/API 2), format:check and build passed in the working tree. The exact clean Windows checkpoint verification is recorded below. Final PR-head CI is recorded in Revision verification.
+- [X] T029 Review the scope-adjusted plan, workspace/lockfile impact, owner gates and outstanding results. The review confirmed this revision changed no dependencies or lockfile; exact-checkpoint local verification and latest PR-head Actions results are recorded below.
 
 ## Revision verification (2026-12-14)
 
-- PASS exact clean Windows checkout at final commit `03a154a1db0d20124ea3ce7ad0fe06b1354e02fa`: `pnpm install --frozen-lockfile`, lint, typecheck, tests (web 1/API 2), format:check and build. Frozen install said lockfile up to date.
+- PASS exact clean Windows checkout at checkpoint `510686eeeb6397ac749b3f1960ec23f22b8f4fbf` (parent of docs-only evidence commit): frozen install, lint, typecheck, tests (web 1/API 2), format:check and build. Frozen install said lockfile up to date.
 - PASS in that checkout: independent API and frontend dev commands started; frontend returned HTTP 200; direct API and Vite-proxied health each returned HTTP 200 with identical contract JSON. The owned servers were stopped.
-- PASS LF checkout policy: Git attributes report `eol=lf` for `.gitattributes`, manifests, and feature docs; no CRLF found in checked tracked text files. Global `core.autocrlf` is unset and unchanged; isolated checkout uses only repository policy and local `core.autocrlf=false` to prevent platform conversion. `git status`, tracked diff and staged diff were clean after verification.
-- Earlier exact-commit probe before adding `/.gitattributes text eol=lf` found Git for Windows could convert that policy file itself to CRLF. That checkout was disposable; the amended final commit was freshly cloned and all checks above rerun. No global Git configuration changed.
-- PASS GitHub Actions for PR #1 on exact approved commit `510686eeeb6397ac749b3f1960ec23f22b8f4fbf`: run 49265029822 https://github.com/Kendot1/fatimania/actions/runs/49265029822 completed successfully. Required jobs `checks (build)`, `checks (format:check)`, `checks (lint)`, `checks (test)`, and `checks (typecheck)` all passed after frozen install. PR #1 remains open against `main`; no merge was performed.
-- GitHub added a Node.js 20 deprecation annotation for existing `actions/checkout@v4`, `actions/setup-node@v4`, and `pnpm/action-setup@v4` action versions, forced to run under Node 24. This is a non-blocking annotation; no optional upgrade was made.
+- PASS LF checkout policy: Git attributes report `eol=lf` for `.gitattributes`, manifests, and feature docs; no CRLF found in checked tracked text files. Global `core.autocrlf` is unset and unchanged; isolated checkout used repository policy and local `core.autocrlf=false`. Checkout status and tracked/staged diffs were clean after verification.
+- An earlier disposable checkout before the explicit root-file LF attribute demonstrated Windows line-ending conversion risk; that probe did not modify the project or global configuration.
+- PASS GitHub Actions for PR #1 final head `13d56bb294fbde33550ba7550481296b916adb7e`: run 49265342032 https://github.com/Kendot1/fatimania/actions/runs/49265342032 completed successfully. Required jobs `checks (build)`, `checks (format:check)`, `checks (lint)`, `checks (test)`, and `checks (typecheck)` all passed after frozen install. PR #1 remains open against `main`; no merge was performed.
+- GitHub emitted a non-blocking Node.js 20 deprecation annotation for existing Actions versions forced to run under Node 24; no optional upgrade was made.
 
 
 ## Historical verification evidence (2026-12-14)
@@ -95,7 +95,7 @@ The owner approved independent frontend and backend development commands in plac
 - PASS T024/T030: fresh independent app commands returned frontend HTTP 200; direct and proxied health returned HTTP 200 with matching health contracts. Both owned processes were stopped.
 - Historical, superseded supervisor evidence (not acceptance): prior root-command failure-propagation attempts failed to exit promptly; later probe output and manual Ctrl+C claims did not verify clean coordinated shutdown. Supervisor tests and shutdown checks have been removed from acceptance, not passed. Historical port/PID observations describe then-existing processes only.
 - Historical clean-checkout investigation: clone at committed revision 1771d42 installed frozen dependencies without tracked changes and lint, typecheck and app tests passed; format:check failed on 24 files in that Windows checkout. It predates this revision and is not current evidence.
-- SC-001 and SC-004 are pending exact-checkpoint clean-checkout verification; current working-tree startup and local checks are recorded in tasks.md but do not close those criteria. Feature completion remains pending until all mandatory acceptance evidence, including this verification and CI results, is available.
+- SC-001, SC-003 and SC-004 evidence is recorded above for the checkpoint and PR head at verification; SC-004 Supabase availability is recorded under T023 above.
 
 ## Dependencies & Execution Order
 
@@ -116,3 +116,4 @@ Start with setup and workspace consolidation, then US1 as the smallest demonstra
 - T033 and T038 CONSOLIDATED into T025.
 - T034 and T039 CONSOLIDATED into T028–T029.
 - T036 CONSOLIDATED into T024/T030; T037 CONSOLIDATED into T032.
+- T040 Reconciled exact-checkpoint Windows test evidence and final PR-head Actions run in Revision verification. T031/T035 remain superseded, not passed.
