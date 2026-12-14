@@ -12,7 +12,7 @@ description: "Development Foundation Hardening implementation tasks"
 
 ## Approved scope revision (2026-12-14)
 
-The owner approved independent frontend and backend development commands in place of a custom supervisor, unified failure propagation and coordinated shutdown, because the complexity outweighs current value. T031 and T035 are superseded, not passed. Development-related portions of T010, T024, T030, T032, T036 and T037 now refer to independent commands; root quality failure propagation remains in scope. Historical supervisor evidence below is retained as history, not current acceptance. Owner authorized proceeding past three unchecked specification checklist items; two are accepted technology-wording exceptions, while outcome verification remains open. Reviewer-owned checklist markers are unchanged.
+The owner approved independent frontend and backend development commands in place of a custom supervisor, unified failure propagation and coordinated shutdown, because the complexity outweighs current value. T031 and T035 are superseded, not passed. Development-related portions of T010, T024, T030, T032, T036 and T037 now refer to independent commands; root quality failure propagation remains in scope. The owner approved pushing the checkpoint; no merge was authorized. `foundation/hardening` now points to exact approved revision `510686eeeb6397ac749b3f1960ec23f22b8f4fbf`.
 
 ## Phase 1: Setup
 
@@ -49,7 +49,7 @@ The owner approved independent frontend and backend development commands in plac
 - [X] T016 [US2] Move the existing health route from `apps/api/src/index.ts` to `apps/api/src/app.ts`, preserving status and JSON response while keeping server startup out of app imports; rerun the health test from T015 and require it to pass.
 - [X] T017 [US2] Validate actual test counts, controlled assertion failure and zero-discovery failure for both app scripts in `apps/web/package.json` and `apps/api/package.json` using an isolated verification copy.
 - [X] T018 [US2] Add `.github/workflows/ci.yml` for pull requests and pushes to main, reporting frozen install, lint, typecheck, test and build outcomes with failure propagation and minimal permissions; no production secrets.
-- [X] T019 [US2] Observe successful and controlled failing runs of `.github/workflows/ci.yml` when CI access is available; record blocked status instead of claiming success otherwise.
+- [X] T019 [US2] Observe successful and controlled failing runs of `.github/workflows/ci.yml` when CI access is available; record blocked status instead of claiming success otherwise. Final PR Actions run 49265029822 passed all required checks for the exact approved commit, recorded below. Prior controlled failing-check evidence remains from the isolated draft PR run below.
 
 ## Phase 5: User Story 3 — Configure and verify local services safely (P1)
 
@@ -82,7 +82,9 @@ The owner approved independent frontend and backend development commands in plac
 - PASS in that checkout: independent API and frontend dev commands started; frontend returned HTTP 200; direct API and Vite-proxied health each returned HTTP 200 with identical contract JSON. The owned servers were stopped.
 - PASS LF checkout policy: Git attributes report `eol=lf` for `.gitattributes`, manifests, and feature docs; no CRLF found in checked tracked text files. Global `core.autocrlf` is unset and unchanged; isolated checkout uses only repository policy and local `core.autocrlf=false` to prevent platform conversion. `git status`, tracked diff and staged diff were clean after verification.
 - Earlier exact-commit probe before adding `/.gitattributes text eol=lf` found Git for Windows could convert that policy file itself to CRLF. That checkout was disposable; the amended final commit was freshly cloned and all checks above rerun. No global Git configuration changed.
-- GitHub Actions for this final commit are not run yet. No merge, push, deployment or remote reset was performed.
+- PASS GitHub Actions for PR #1 on exact approved commit `510686eeeb6397ac749b3f1960ec23f22b8f4fbf`: run 49265029822 https://github.com/Kendot1/fatimania/actions/runs/49265029822 completed successfully. Required jobs `checks (build)`, `checks (format:check)`, `checks (lint)`, `checks (test)`, and `checks (typecheck)` all passed after frozen install. PR #1 remains open against `main`; no merge was performed.
+- GitHub added a Node.js 20 deprecation annotation for existing `actions/checkout@v4`, `actions/setup-node@v4`, and `pnpm/action-setup@v4` action versions, forced to run under Node 24. This is a non-blocking annotation; no optional upgrade was made.
+
 
 ## Historical verification evidence (2026-12-14)
 
@@ -110,7 +112,7 @@ Start with setup and workspace consolidation, then US1 as the smallest demonstra
 
 - [X] T030 Verify independent app startup on documented default ports and compare direct and proxied health responses. Evidence is recorded under Revision verification; no unidentified process was stopped.
 - T031 SUPERSEDED (owner-approved scope revision): unified development-command error propagation and coordinated termination are no longer required; not passed.
-- [ ] T032 Complete and record the clean-checkout end-to-end workspace and development-command verification, including unchanged lockfile and documented checks, per NFR-001, SC-001 and US1/AC1–AC2 (partial)
+- [X] T032 Complete and record clean-checkout verification for exact approved revision `510686eeeb6397ac749b3f1960ec23f22b8f4fbf`; frozen install preserved lockfile and all documented checks and independent startup/proxy scenarios passed per Revision verification.
 - T033 and T038 CONSOLIDATED into T025.
 - T034 and T039 CONSOLIDATED into T028–T029.
 - T036 CONSOLIDATED into T024/T030; T037 CONSOLIDATED into T032.
