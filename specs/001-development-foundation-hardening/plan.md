@@ -1,6 +1,6 @@
 # Implementation Plan: Development Foundation Hardening
 
-**Planning status**: Approved by owner on 2026-12-13; checklist gate remains separate.
+**Planning status**: Approved by owner on 2026-12-13; approved scope revision on 2026-12-14.
 
 ## Design Summary
 
@@ -18,6 +18,10 @@ Use one root pnpm workspace and lockfile, retain app manifests and needed build 
 ## Owner-approved local infrastructure deviations
 
 On 2026-12-14 the owner approved moving local Supabase ports from the 54320–54329 range to 15420–15429 because Windows reserves the original ports. The owner also approved disabling local Supabase Analytics and its Vector logging service to avoid requiring insecure Docker daemon access. These decisions apply only to local development; they do not change hosted Supabase, product scope, or the requirement to verify the remaining local services. Earlier Vector was observed restarting and unhealthy; its container was subsequently absent, so its exact failure cause was not established. Do not recreate the failure merely to validate this decision.
+
+## Owner-approved development scope revision
+
+On 2026-12-14 the owner superseded the unified development command, custom supervisor, unified failure propagation and coordinated shutdown because they introduced disproportionate complexity. Use independent app commands; retain root quality-command failure propagation and LF formatting policy. No replacement orchestration or infrastructure is authorized.
 
 ## Constitution Gates
 
@@ -48,11 +52,11 @@ Plan, research, conceptual data model, interface contract and validation quickst
 
 ## Detailed Implementation Plan
 
-The owner confirmed ratification of the constitution, approval of the specification and approval of this plan on 2026-12-13. Checklist review remains a separate gate.
+The owner confirmed approval of the constitution ratification, feature specification, and plan on 2026-12-13. On 2026-12-14 the owner approved the targeted development-scope revision; this plan records that approved change. Reviewer checklist markers remain unchanged.
 
 ### 1. Workspace and commands
 
-- Modify `package.json`: set `private: true`, retain pnpm 10.25.0 and Supabase CLI, replace the placeholder test, and add `dev`, `build`, `lint`, `typecheck`, `test`, `format` and `format:check` scripts. Use explicit app filters or recursive commands that fail when required scripts are absent. For `dev`, run both apps concurrently with pnpm's parallel recursive mode; verify termination and error propagation, document individual app commands as fallback.
+- Modify `package.json`: set `private: true`, retain pnpm 10.25.0 and Supabase CLI, replace the placeholder test, and add `build`, `lint`, `typecheck`, `test`, `format` and `format:check` scripts. Use explicit app filters or recursive commands that fail when required scripts are absent. Document the independent app development commands; the former parallel root development decision is superseded.
 - Modify `pnpm-workspace.yaml` and `pnpm-lock.yaml`; remove `apps/api/pnpm-workspace.yaml` and `apps/api/pnpm-lock.yaml` only after inspecting and preserving needed pnpm build approvals, including its esbuild entries. Review the dependency graph and generated lockfile; retain both app manifests and their package-specific dependencies.
 - Modify `apps/web/package.json` and `apps/api/package.json` with explicit lint, typecheck and non-watch test scripts; keep each existing build and dev script intact unless required for correctness. Frozen installs must not update the root lockfile.
 
@@ -84,9 +88,11 @@ The owner confirmed ratification of the constitution, approval of the specificat
 
 ### Verification and rollback
 
-After owner review and implementation, run `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run format:check`, and `pnpm run build`; record each exit and test count. Run both dev processes, then `curl -i http://localhost:3000/api/v1/health` and `curl -i http://localhost:5173/api/v1/health`; compare the contract. Use `git check-ignore -v` for synthetic secret and example paths, test both apps' zero-test and controlled failures in an isolated copy, inspect local Supabase without revealing keys, and observe CI results. Blocked, skipped, and unverified acceptance criteria remain unmet; the feature cannot be declared complete while any mandatory criterion remains unmet (spec NFR-004). None were verified by this plan alone.
+1. Run frozen install; lint, typecheck, tests, format:check and build. Record actual counts and results. Perform controlled test-failure/zero-discovery checks in an isolated copy where applicable.
+2. Verify the independent frontend/backend startup, direct health endpoint and proxied health response. Confirm local Supabase availability and configuration, redirects, synthetic configuration safety, and Hermes discovery; record blocked outcomes as unmet.
+3. Review rollback, lockfile changes and approval gates. Before commit, obtain owner review of the checkpoint; after approval, verify a fresh checkout of that exact revision and its latest GitHub Actions results. Blocked, skipped, or unverified acceptance criteria remain unmet; do not declare the feature complete while mandatory criteria remain outstanding.
 
-Before implementation, preserve untracked work and record a recoverable baseline of tracked files, both lockfiles and workspace approvals. Review generated lockfile changes. If consolidation fails, restore the exact pre-change manifests, both lockfiles and nested workspace configuration together; do not run destructive Git commands over user work. Revert changes by reviewed file/hunk, keep existing local env files untouched, and never reset remote data. Roll back the health route together with its tests if its external response changes unexpectedly.
+Before implementing the foundation feature, preserve untracked work and record a recoverable baseline of tracked files, lockfiles and workspace approvals. Review generated lockfile changes. If consolidation fails, restore the exact pre-change manifests and workspace configuration together; do not run destructive Git commands over user work. Revert changes by reviewed file/hunk, keep existing local env files untouched, and never reset remote data. Roll back the health route together with its tests if its external response changes unexpectedly.
 
 ## Complexity Tracking
 

@@ -14,7 +14,7 @@ Use the documented compatible Node LTS, pnpm 10.25.0, and local Supabase contain
 
 ## Running applications and proxy
 
-Run `pnpm run dev` using the final documented instructions. Confirm both applications start and `curl -i http://localhost:3000/api/v1/health` and `curl -i http://localhost:5173/api/v1/health` return the health contract. Verify the latter goes through Vite, not a direct backend request. Stop the processes using the documented method.
+Run `pnpm --dir apps/api dev` and `pnpm --dir apps/web dev` in separate terminals using the documented instructions. Confirm both applications start and `curl -i http://localhost:3000/api/v1/health` and `curl -i http://localhost:5173/api/v1/health` return the health contract. Verify the latter goes through Vite, not a direct backend request. Stop the processes using the documented method.
 
 ## Local Supabase and redirects
 

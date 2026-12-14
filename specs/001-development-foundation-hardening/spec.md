@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Approved by owner on 2026-12-13
+**Status**: Approved by owner on 2026-12-13; targeted development-scope revision approved on 2026-12-14.
 
 **Input**: Establish a stable, maintainable, secure, testable development foundation before product features; no implementation in this specification phase.
 
@@ -14,6 +14,10 @@
 
 - Q: When should automated quality checks run? → A: On pull requests and pushes to main.
 
+### Owner-approved scope revision (2026-12-14)
+
+The owner approved removing the custom development supervisor, unified development failure propagation, and coordinated Ctrl+C shutdown because their complexity is disproportionate to current needs. Independent documented frontend and backend commands replace the unified development command. Root quality-check failure propagation remains required. Superseded requirements and tasks are not passes. The owner authorized proceeding despite the three unchecked requirements checklist items; the two technology-specific items are accepted exceptions, and outcome verification remains open pending evidence. Reviewer-owned markers remain unchanged.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Run a consistent workspace (Priority: P1)
@@ -22,12 +26,12 @@ A contributor installs and runs both applications from one documented workspace,
 
 **Why this priority**: A reproducible workspace is the basis for all further development.
 
-**Independent Test**: From a clean checkout, follow the documented setup and execute the root commands.
+**Independent Test**: From a clean checkout, follow the documented setup and execute the independent development commands and root quality commands.
 
 **Acceptance Scenarios**:
 
 1. **Given** a clean checkout and documented prerequisites, **When** a contributor installs dependencies, **Then** both application manifests resolve through one authoritative workspace and one root lockfile.
-2. **Given** the installed workspace, **When** the contributor runs each documented root development, build, lint, typecheck, and test command, **Then** each performs its stated task and reports errors through a nonzero exit status.
+2. **Given** the installed workspace, **When** the contributor runs the documented independent development commands and root build, lint, typecheck, and test commands, **Then** each performs its stated task; the root quality commands report errors through a nonzero exit status.
 3. **Given** a known lint violation or type error, **When** its relevant quality check runs, **Then** the check fails without suppressing the rule merely to pass.
 
 ### User Story 2 - Trust automated checks (Priority: P1)
@@ -89,7 +93,7 @@ A contributor uses Hermes with preserved project engineering skills and understa
 ### Functional Requirements
 
 - **FR-001**: Maintain one authoritative pnpm workspace and one shared root lockfile while preserving application-specific manifests; mark the root package private.
-- **FR-002**: Document root development, build, lint, typecheck, and test commands, prerequisites, and local setup. Commands MUST run their stated checks across applicable applications and propagate failures.
+- **FR-002**: Document independent frontend and backend development commands, root build, lint, typecheck, and test commands, prerequisites, and local setup. Root quality commands MUST run their stated checks across applicable applications and propagate failures.
 - **FR-003**: Enable TypeScript strict mode in applicable application configurations; investigate frontend, backend, and tooling TypeScript compatibility and document the supported decision and evidence.
 - **FR-004**: Resolve the existing frontend ESLint failure, establish backend ESLint, and maintain consistent formatting; do not disable quality rules merely to pass checks.
 - **FR-005**: Establish minimal automated frontend component and backend API integration testing. Include the health endpoint success and at least one appropriate failure case; test commands MUST execute real tests and fail on zero discovered tests.
@@ -123,13 +127,13 @@ A contributor uses Hermes with preserved project engineering skills and understa
 
 ### Assessment Evidence
 
-The earlier read-only assessment reported a frontend lint failure, passing standalone frontend and backend TypeScript checks, and no configured test suite. Its final independent reviews were not available in the retrieved session; these are preliminary findings, not a completed assessment. Current repository evidence includes the placeholder root test command (`package.json:6-8`), separate backend workspace and lockfile (`apps/api/pnpm-workspace.yaml`, `apps/api/pnpm-lock.yaml`), and differing declared TypeScript versions (`apps/web/package.json:42`, `apps/api/package.json:19`). Recheck all findings during implementation; no current runtime verification is claimed here.
+The foundation feature assessment is pending; no implementation verification is claimed here.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: On one clean checkout, all five documented root command categories work as described; install preserves the root lockfile and only one workspace and lockfile remain authoritative.
+- **SC-001**: On one clean checkout, the independent development commands and documented root quality commands work as described; install preserves the root lockfile and only one workspace and lockfile remain authoritative. Root quality commands propagate their check failures; development servers are started and stopped independently.
 - **SC-002**: One frontend component test and two backend API integration cases, including health success and failure, execute; a controlled failing test and zero-test discovery both fail their checks.
 - **SC-003**: CI reports results for all five quality stages: install, lint, typecheck, test, and build; a controlled failing check makes CI fail.
 - **SC-004**: One documented local verification confirms both application startups, proxied health communication, local Supabase availability and configuration, and redirect review, with every blocker explicitly recorded instead of counted as success.

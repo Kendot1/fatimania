@@ -10,7 +10,7 @@ These are target contracts for implementation review, not claims of current veri
 
 ## Workspace commands
 
-Root `pnpm run dev`, `build`, `lint`, `typecheck`, and `test` provide their named functions across applicable applications and propagate errors. Non-watch tests execute actual tests and fail on zero discovery. Document how to stop development processes and configure required local values.
+Run `pnpm --dir apps/api dev` and `pnpm --dir apps/web dev` independently. Root `build`, `lint`, `typecheck`, and `test` provide their named functions across applicable applications and propagate errors. Non-watch tests execute actual tests and fail on zero discovery. Document how to stop development processes and configure required local values.
 
 ## Continuous integration
 

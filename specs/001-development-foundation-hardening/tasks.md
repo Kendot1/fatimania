@@ -10,6 +10,10 @@ description: "Development Foundation Hardening implementation tasks"
 
 **Format**: `[P]` indicates tasks that can run concurrently after their dependencies, without editing the same files. Story labels identify the spec's user stories. Conceptual model entries are not database fields and require no schema or migrations.
 
+## Approved scope revision (2026-12-14)
+
+The owner approved independent frontend and backend development commands in place of a custom supervisor, unified failure propagation and coordinated shutdown, because the complexity outweighs current value. T031 and T035 are superseded, not passed. Development-related portions of T010, T024, T030, T032, T036 and T037 now refer to independent commands; root quality failure propagation remains in scope. Historical supervisor evidence below is retained as history, not current acceptance. Owner authorized proceeding past three unchecked specification checklist items; two are accepted technology-wording exceptions, while outcome verification remains open. Reviewer-owned checklist markers are unchanged.
+
 ## Phase 1: Setup
 
 - [X] T001 Acknowledge owner approval recorded in `specs/001-development-foundation-hardening/spec.md` and `plan.md`. The independent reviewer gate for `checklists/foundation.md` remains separate; the implementation agent must not automatically mark reviewer-owned items complete.
@@ -23,14 +27,14 @@ description: "Development Foundation Hardening implementation tasks"
 ## Phase 3: User Story 1 — Consistent workspace (P1)
 
 **Goal**: One reproducible workspace with strict, meaningful root quality commands.
-**Workspace-only checkpoint**: On a clean checkout, frozen install preserves the root lockfile; workspace ownership, lint and typecheck can be assessed. This is not full story acceptance. Full US1 acceptance, including the root test command, depends on US2 T012–T017 and requires every documented command to perform its named function and propagate failures.
+**Workspace-only checkpoint**: Frozen install preserves the root lockfile; workspace ownership, lint and typecheck can be assessed. This is not full story acceptance. Full US1 acceptance includes independent startup and the US2 root test command, and requires each documented command to perform its stated function; quality commands propagate failures.
 
 - [X] T005 [P] [US1] Enable strict mode in `apps/web/tsconfig.app.json` and `apps/web/tsconfig.node.json`, preserving existing options and correcting resulting errors; retain strict backend configuration in `apps/api/tsconfig.json`.
 - [X] T006 [P] [US1] Investigate references to `buttonVariants` and fix `apps/web/src/components/ui/button.tsx` by removing its unused export or extracting it when required; preserve the global Fast Refresh rule in `apps/web/eslint.config.js`.
 - [X] T007 [P] [US1] Add `apps/api/eslint.config.js` with Node globals and compatible existing lint rules; preserve frontend rules in `apps/web/eslint.config.js` without global suppressions.
 - [X] T008 [P] [US1] Add `.prettierrc.json` and `.prettierignore` with a narrowly defined formatting scope and existing style, avoiding generated files and broad reformatting.
 - [X] T009 [US1] Add directly declared compatible lint, formatter and TypeScript dependencies as needed in `package.json`, `apps/web/package.json`, and `apps/api/package.json`; update `pnpm-lock.yaml` after T003 and T004.
-- [X] T010 [US1] Add private root package and development, build, lint, typecheck, test, format and format-check orchestration in `package.json`, plus corresponding application scripts in `apps/web/package.json` and `apps/api/package.json`; propagate missing scripts and failures.
+- [X] T010 [US1] Add private root package and build, lint, typecheck, test, format and format-check commands with required script/failure behavior; document independent development commands in `docs/react-setup.md` and retain app dev scripts in `apps/web/package.json` and `apps/api/package.json`.
 - [X] T011 [US1] Validate strict type and lint failures with controlled isolated fixtures and document workspace commands and recovery in `docs/react-setup.md`; record outcomes without modifying existing env files.
 
 ## Phase 4: User Story 2 — Trust automated checks (P1)
@@ -56,8 +60,8 @@ description: "Development Foundation Hardening implementation tasks"
 - [X] T021 [P] [US3] Review and narrowly adjust `.gitignore`, `apps/web/.gitignore`, `apps/api/.gitignore`, and `supabase/.gitignore`; validate synthetic secret-file ignore rules and trackable examples without exposing real credentials.
 - [X] T022 [US3] Review local origins and exact redirects in `supabase/config.jsonc` against `apps/web/vite.config.ts`, document justified local-only adjustments without inventing authentication callbacks, and preserve all unrelated configuration.
 - [X] T023 [US3] Verify local Supabase prerequisites, configuration and availability using `supabase/README.md`; record pass, fail or blocked without printing keys or touching remote projects.
-- [ ] T024 [US3] Start applications using root scripts from `package.json` after T010 and T016; compare direct and proxied health responses using `apps/web/vite.config.ts` and the contract in `specs/001-development-foundation-hardening/contracts/foundation-interfaces.md`.
-- [ ] T025 [US3] Document safe setup, redirects, startup, proxy and blocker recovery in `docs/react-setup.md` and `supabase/README.md` after T011 and T022–T024; inspect frontend configuration for private-value exposure without printing secrets.
+- [X] T024 [US3] Start applications using independent app scripts after T010 and T016; compare direct and proxied health responses using `apps/web/vite.config.ts` and the contract in `specs/001-development-foundation-hardening/contracts/foundation-interfaces.md`.
+- [X] T025 [US3] Document safe setup, redirects, startup, proxy and blocker recovery in `docs/react-setup.md` and `supabase/README.md`; inspect frontend configuration for private-value exposure without printing secrets. Setup commands are documented in docs/react-setup.md; the environment templates are comments-only; Supabase README records local-only steps and exact redirect review. Frontend source/config review found no backend-private value references.
 
 ## Phase 6: User Story 4 — Hermes project guidance (P2)
 
@@ -69,18 +73,27 @@ description: "Development Foundation Hardening implementation tasks"
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T028 Run `pnpm install --frozen-lockfile`, root lint, typecheck, test, format-check and build, and the remaining scenarios in `specs/001-development-foundation-hardening/quickstart.md`; document each Verification result.outcome and Verification result.evidence from `specs/001-development-foundation-hardening/data-model.md` without secrets.
-- [ ] T029 Review `specs/001-development-foundation-hardening/plan.md` rollback guidance, lockfile changes, owner gates and outstanding blocked checks; report results without committing or deploying.
+- [X] T028 Run frozen install, root lint, typecheck, test, format-check and build; remaining quickstart checks are documented per result evidence. Evidence: frozen install reported lockfile unchanged; lint, typecheck, test (web 1/API 2), format:check and build all passed. Fresh independent startup/direct/proxy checks passed per Revision verification. Exact-checkpoint clean checkout and current-revision CI remain pending owner-approved commit.
+- [X] T029 Review the scope-adjusted plan, workspace/lockfile impact and owner approval gates; report remaining post-checkpoint steps. Review confirms no dependency/lockfile changes from this revision. Fresh-checkout verification and current-revision GitHub Actions results are owner-approved post-checkpoint checks.
 
-## Verification evidence (2026-12-14)
+## Revision verification (2026-12-14)
+
+- PASS exact clean Windows checkout at final commit `03a154a1db0d20124ea3ce7ad0fe06b1354e02fa`: `pnpm install --frozen-lockfile`, lint, typecheck, tests (web 1/API 2), format:check and build. Frozen install said lockfile up to date.
+- PASS in that checkout: independent API and frontend dev commands started; frontend returned HTTP 200; direct API and Vite-proxied health each returned HTTP 200 with identical contract JSON. The owned servers were stopped.
+- PASS LF checkout policy: Git attributes report `eol=lf` for `.gitattributes`, manifests, and feature docs; no CRLF found in checked tracked text files. Global `core.autocrlf` is unset and unchanged; isolated checkout uses only repository policy and local `core.autocrlf=false` to prevent platform conversion. `git status`, tracked diff and staged diff were clean after verification.
+- Earlier exact-commit probe before adding `/.gitattributes text eol=lf` found Git for Windows could convert that policy file itself to CRLF. That checkout was disposable; the amended final commit was freshly cloned and all checks above rerun. No global Git configuration changed.
+- GitHub Actions for this final commit are not run yet. No merge, push, deployment or remote reset was performed.
+
+## Historical verification evidence (2026-12-14)
 
 - PASS: `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build`, and `pnpm run format:check` in the existing workspace. Tests: web 1, API 2. This is not a new clean-checkout verification.
 - PASS T011/T017: copied 88 eligible files into a separate verification directory and verified each SHA-256 before frozen installation. `pnpm run lint` with an unused variable exited 1; `pnpm run typecheck` with a type mismatch exited 2. Both app test scripts exited 1 for a controlled failing assertion and separately for zero discovery. After removing fixtures, root tests passed (web 1, API 2). Experiments did not change the original tree.
 - PASS T019: PR #1 commit `45cfe2859ea61fdab782cf3cbc08826a5c2e369f`, Actions run https://github.com/Kendot1/fatimania/actions/runs/49232135363: frozen install and lint, typecheck, test, build and format-check matrix jobs passed. Disposable draft PR #2 commit `b61fca79c204e84427198c639512c9cf60ab829f`, run https://github.com/Kendot1/fatimania/actions/runs/49232210545: the deliberate API assertion failed with exit 1; other matrix checks passed. Failure remained isolated from `main` and `foundation/hardening`.
 - PASS T023 for approved current configuration: local PostgreSQL 17.12 accepted connections; Auth health, REST root, Storage status, Studio and email test UI returned HTTP 200 (Studio after redirects). Database, Auth, Storage and Kong containers reported healthy, REST running without a health check. This is not a login or data-operation test. Owner approved local ports 15420–15429 because Windows reserves the prior range and approved disabling local Analytics/Vector to avoid insecure Docker daemon access. Earlier Vector was restarting/unhealthy; its container is no longer present and the exact cause is unknown. Hosted configuration was not changed. Docker publishes these ports on all host interfaces, so restrict host/network exposure when necessary.
-- PARTIAL T024: a fresh `pnpm run dev` in the isolated copy, temporarily configured for ports 33001 and 35173, returned HTTP 200 from frontend, direct health, and proxied health with matching contract. Only the owned process tree was stopped and copy changes restored. Port 3000 remains occupied by project API Node PID 16680; port 5173 was available at the latest check. No existing process was terminated; fresh startup on default ports remains unverified.
-- T025 remains open pending resolution of T023/T024 and final documentation review. The examples contain comments only; frontend source search found no environment reads or private-value references. Redirect review does not prove an auth flow.
-- T028/T029 remain open pending CI, default-port verification, and review of unrelated Supabase configuration changes and formatting churn. No commit, push, remote reset, or deployment was performed.
+- PASS T024/T030: fresh independent app commands returned frontend HTTP 200; direct and proxied health returned HTTP 200 with matching health contracts. Both owned processes were stopped.
+- Historical, superseded supervisor evidence (not acceptance): prior root-command failure-propagation attempts failed to exit promptly; later probe output and manual Ctrl+C claims did not verify clean coordinated shutdown. Supervisor tests and shutdown checks have been removed from acceptance, not passed. Historical port/PID observations describe then-existing processes only.
+- Historical clean-checkout investigation: clone at committed revision 1771d42 installed frozen dependencies without tracked changes and lint, typecheck and app tests passed; format:check failed on 24 files in that Windows checkout. It predates this revision and is not current evidence.
+- SC-001 and SC-004 are pending exact-checkpoint clean-checkout verification; current working-tree startup and local checks are recorded in tasks.md but do not close those criteria. Feature completion remains pending until all mandatory acceptance evidence, including this verification and CI results, is available.
 
 ## Dependencies & Execution Order
 
@@ -92,3 +105,12 @@ description: "Development Foundation Hardening implementation tasks"
 ## Implementation Strategy
 
 Start with setup and workspace consolidation, then US1 as the smallest demonstrable increment. Complete US2 before claiming root test or CI acceptance; complete US3 before claiming local infrastructure acceptance; deliver US4 separately. Blocked, skipped, or unverified acceptance criteria remain unmet; the feature cannot be declared complete while any mandatory acceptance criterion remains unmet (spec NFR-004). Report blockers explicitly. No deployment is authorized.
+
+## Phase 8: Convergence
+
+- [X] T030 Verify independent app startup on documented default ports and compare direct and proxied health responses. Evidence is recorded under Revision verification; no unidentified process was stopped.
+- T031 SUPERSEDED (owner-approved scope revision): unified development-command error propagation and coordinated termination are no longer required; not passed.
+- [ ] T032 Complete and record the clean-checkout end-to-end workspace and development-command verification, including unchanged lockfile and documented checks, per NFR-001, SC-001 and US1/AC1–AC2 (partial)
+- T033 and T038 CONSOLIDATED into T025.
+- T034 and T039 CONSOLIDATED into T028–T029.
+- T036 CONSOLIDATED into T024/T030; T037 CONSOLIDATED into T032.
