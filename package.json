@@ -1,16 +1,30 @@
 {
   "name": "fatimania",
+  "private": true,
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "pnpm -r --parallel --filter web --filter api run dev",
+    "build": "pnpm --filter web run build && pnpm --filter api run build",
+    "lint": "pnpm --filter web run lint && pnpm --filter api run lint",
+    "typecheck": "pnpm --filter web run typecheck && pnpm --filter api run typecheck",
+    "test": "pnpm --filter web run test && pnpm --filter api run test",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,json,css,html}\" \"*.json\" \"*.yaml\" \".github/**/*.yml\" .prettierrc.json",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,json,css,html}\" \"*.json\" \"*.yaml\" \".github/**/*.yml\" .prettierrc.json"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.25.0",
   "devDependencies": {
-    "supabase": "^3.6.0"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "prettier": "3.10.2",
+    "supabase": "^3.6.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.2"
   }
 }

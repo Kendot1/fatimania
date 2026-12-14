@@ -6,9 +6,7 @@ function App() {
           Fatimania<span className="text-green-500">.</span>
         </h1>
 
-        <p className="text-slate-400">
-          Life beyond the classroom.
-        </p>
+        <p className="text-slate-400">Life beyond the classroom.</p>
 
         <span className="inline-block rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1 text-sm text-green-400">
           Development environment ready

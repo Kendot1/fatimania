@@ -95,6 +95,7 @@ supabase/.temp/
 credentials.json
 secrets.json
 service-account.json
+signing_keys.json
 secrets/
 .env.keys
 

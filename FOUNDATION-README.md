@@ -1,7 +1,9 @@
 # Fatimania foundation pack
 
-This pack contains project guidance, draft product/architecture decisions, five reusable Codex skills and four custom Codex subagents. It is not a runnable React application, and does not contain installed packages, credentials, or generated Spec Kit files. Extract at the application repository root after creating the React/Vite and Hono scaffolds and initializing Spec Kit. If AGENTS.md already exists, merge the supplied `AGENTS.md` with it instead of replacing framework or Spec Kit guidance. Review all files before committing. No remote deployment is configured.
+Hermes is the primary engineering assistant for this project. From the project session, discover `.agents/skills` through `skills_list` and load a named skill with `skill_view`, such as `fatimania-spec-review`. Follow the Spec Kit workflow and the owner-reviewed feature specification and plan. The `.codex/agents` definitions below are Codex-specific and are not assumed executable by Hermes. See `docs/react-setup.md` for current local commands and safe configuration.
 
-Use `docs/constitution-draft.md` as input to `$speckit-constitution`. Start feature F-001 after the constitution is reviewed. Custom skills can be invoked with `$fatimania-spec-review`, `$fatimania-api-design`, `$fatimania-db-security`, `$fatimania-ui-review` and `$fatimania-test-plan`. The four subagents are optional reviewers, not autonomous background workers. Restart Codex if new definitions are not discovered. The pack was checked for TOML syntax and expected paths only; it has not been executed in Codex or on your computer.
+This repository contains React/Vite and Hono applications, project guidance, five reusable project skills and four Codex-specific agent definitions. No remote deployment is configured.
+
+The Codex-specific agent definitions are optional guidance for Codex; use Hermes delegation separately when an independent review is useful. Product features require an owner-reviewed specification, plan and acceptance criteria.
 
 The revised architecture uses a pnpm workspace with apps/web and apps/api. See `docs/react-setup.md` for setup instructions. Existing installations should merge the revised AGENTS.md and architecture guidance, not overwrite approved local changes.
