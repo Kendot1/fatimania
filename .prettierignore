@@ -1,0 +1,12 @@
+# Dependencies, generated build/test outputs and the generated lockfile
+node_modules/
+dist/
+build/
+coverage/
+pnpm-lock.yaml
+# Vendor-managed Spec Kit tooling and reviewed specification artifacts
+.specify/
+specs/
+# Local environment files must never be formatted or exposed
+.env*
+**/.env*
