@@ -11,5 +11,6 @@
     "rootDir": "./src",
     "outDir": "./dist"
   },
-  "exclude": ["node_modules", "src/**/*.test.ts"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
 }
