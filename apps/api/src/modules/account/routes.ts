@@ -8,15 +8,11 @@ import { deleteAccount } from './deletion.js'
 import { createAccountProvider } from './provider.js'
 import { requestEmailChange } from './service.js'
 
-const password = z.string().min(12).max(128).refine((value) => {
-  for (const character of value) {
-    const code = character.charCodeAt(0)
-    if (code <= 0x1f || code === 0x7f) return false
-  }
-  return true
+const currentPassword = z.string().min(1)
+const deleteBody = z.strictObject({
+  currentPassword,
+  confirmDeletion: z.literal(true),
 })
-const deleteBody = z.strictObject({ currentPassword: password, confirmDeletion: z.literal(true) })
-const emailBody = z.strictObject({ currentPassword: password, newEmail: z.email().max(254) })
 
 const noStore = createMiddleware<AuthEnv>(async (c, next) => {
   c.header('Cache-Control', 'no-store')
@@ -24,12 +20,16 @@ const noStore = createMiddleware<AuthEnv>(async (c, next) => {
 })
 
 async function jsonBody(c: Context<AuthEnv>): Promise<unknown> {
-  if (new URL(c.req.url).search || c.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return undefined
+  if (
+    new URL(c.req.url).search ||
+    c.req.header('Content-Type')?.split(';')[0]?.trim().toLowerCase() !==
+      'application/json'
+  )
+    return undefined
   return c.req.json<unknown>().catch(() => undefined)
 }
 
 type Failure = Exclude<Awaited<ReturnType<typeof deleteAccount>>, 'deleted'>
-  | Exclude<Awaited<ReturnType<typeof requestEmailChange>>, 'accepted'>
 
 const failures = {
   invalid: [400, 'Invalid request'],
@@ -49,8 +49,9 @@ function failure(c: Context<AuthEnv>, outcome: Failure) {
 export function createAccountRouter(options?: AuthOptions) {
   const router = new Hono<AuthEnv>()
   if (!options) {
-    const unavailable = (c: Context<AuthEnv>) => c.json({ error: 'Authentication unavailable' }, 503)
-    return router.post('/email-change', noStore, unavailable).delete('/', noStore, unavailable)
+    const unavailable = (c: Context<AuthEnv>) =>
+      c.json({ error: 'Authentication unavailable' }, 503)
+    return router.delete('/', noStore, unavailable)
   }
   const bearer = createBearerAuth(options)
   const provider = createAccountProvider(options)
@@ -61,24 +62,80 @@ export function createAccountRouter(options?: AuthOptions) {
     const { token, user } = c.var.auth
     if (!user.email || !options.serviceRoleKey) return failure(c, 'unavailable')
     const email = user.email
-    const outcome = await deleteAccount({ userId: user.id, password: parsed.data.currentPassword, confirmDeletion: parsed.data.confirmDeletion }, {
-      verifyPassword: (currentPassword) => provider.verifyPassword(email, currentPassword),
-      deleteUser: (userId) => provider.deleteUser(token, userId),
-    })
+    const outcome = await deleteAccount(
+      {
+        userId: user.id,
+        password: parsed.data.currentPassword,
+        confirmDeletion: parsed.data.confirmDeletion,
+      },
+      {
+        verifyPassword: (currentPassword) =>
+          provider.verifyPassword(email, currentPassword),
+        deleteUser: (userId) => provider.deleteUser(token, userId),
+      },
+    )
     return outcome === 'deleted' ? c.body(null, 204) : failure(c, outcome)
   })
 
-  router.post('/email-change', noStore, bearer, async (c) => {
-    const parsed = emailBody.safeParse(await jsonBody(c))
-    if (!parsed.success) return failure(c, 'invalid')
-    const { token, user } = c.var.auth
-    if (!user.email) return failure(c, 'unavailable')
-    const email = user.email
-    const outcome = await requestEmailChange({ userId: user.id, email, ...parsed.data }, {
-      verifyPassword: (currentPassword) => provider.verifyPassword(email, currentPassword),
-      requestEmailChange: (newEmail) => provider.changeEmail(token, user.id, email, newEmail),
+  const redirect = (() => {
+    try {
+      const value = options.emailChangeRedirectUrl
+      if (!value || value.includes('?') || value.includes('#')) return null
+      const url = new URL(value)
+      if (
+        url.username ||
+        url.password ||
+        url.pathname !== '/auth/email-change' ||
+        (url.protocol !== 'https:' &&
+          !(
+            url.protocol === 'http:' &&
+            ['localhost', '127.0.0.1'].includes(url.hostname)
+          ))
+      )
+        return null
+      return url.toString()
+    } catch {
+      return null
+    }
+  })()
+  // Mount only in an explicitly configured test instance until acceptance.
+  if (redirect) {
+    router.post('/email-change', noStore, bearer, async (c) => {
+      const parsed = z
+        .strictObject({
+          currentPassword,
+          newEmail: z.email().max(254),
+          challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+          flowId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+        })
+        .safeParse(await jsonBody(c))
+      if (!parsed.success) return failure(c, 'invalid')
+      const { user, token } = c.var.auth
+      if (!user.email) return failure(c, 'unavailable')
+      const email = user.email
+      const destination = new URL(redirect)
+      destination.searchParams.set('sb_flow_id', parsed.data.flowId)
+      const outcome = await requestEmailChange(
+        { userId: user.id, email, ...parsed.data },
+        {
+          verifyPassword: (password) =>
+            provider.verifyPassword(email, password),
+          requestEmailChange: (next) =>
+            provider.changeEmail(
+              token,
+              user.id,
+              email,
+              next,
+              parsed.data.challenge,
+              destination.toString(),
+            ),
+        },
+      )
+      return outcome === 'accepted'
+        ? c.json({ status: 'accepted' }, 202)
+        : failure(c, outcome)
     })
-    return outcome === 'accepted' ? c.json({ status: 'accepted' }, 202) : failure(c, outcome)
-  })
+  }
+
   return router
 }

@@ -21,15 +21,17 @@ export function createApp(auth?: AuthOptions) {
       }
       const { email } = c.var.auth.user
       if (!email) return c.json({ error: 'Account unavailable' }, 503)
-      const emailConfirmed = z.iso.datetime({ offset: true }).safeParse(c.var.auth.user.email_confirmed_at).success
+      const emailConfirmed = z.iso
+        .datetime({ offset: true })
+        .safeParse(c.var.auth.user.email_confirmed_at).success
       return c.json({ email, emailConfirmed })
     })
-
   } else {
     app.get('/api/v1/account', (c) =>
       c.json({ error: 'Authentication unavailable' }, 503),
     )
   }
+  app.route('/api/v1/account', createAccountRouter(auth))
   return app
 }
 

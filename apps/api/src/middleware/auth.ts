@@ -12,6 +12,7 @@ export type AuthOptions = {
   url: string
   publishableKey: string
   serviceRoleKey?: string
+  emailChangeRedirectUrl?: string
   fetch?: typeof fetch
 }
 
@@ -36,10 +37,13 @@ export async function getLiveUser(
       redirect: 'error',
       signal: AbortSignal.timeout(5_000),
     })
-    if (response.status === 401 || response.status === 403) return { status: 401 } as const
+    if (response.status === 401 || response.status === 403)
+      return { status: 401 } as const
     if (!response.ok) return { status: 503 } as const
     const result = confirmedUser.safeParse(await response.json())
-    return result.success ? { status: 200, user: result.data } as const : { status: 401 } as const
+    return result.success
+      ? ({ status: 200, user: result.data } as const)
+      : ({ status: 401 } as const)
   } catch {
     return { status: 503 } as const
   }
@@ -54,7 +58,8 @@ export function createBearerAuth(options: AuthOptions) {
 
     const result = await getLiveUser(options, token)
     if (result.status === 401) return c.json({ error: 'Unauthorized' }, 401)
-    if (result.status === 503) return c.json({ error: 'Authentication unavailable' }, 503)
+    if (result.status === 503)
+      return c.json({ error: 'Authentication unavailable' }, 503)
 
     c.set('auth', {
       user: result.user,

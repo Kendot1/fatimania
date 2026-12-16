@@ -50,7 +50,13 @@ describe('API', () => {
   })
 
   it('does not expose a settings password endpoint', async () => {
-    const configured = createApp({ url: 'https://auth.invalid', publishableKey: 'public-test' })
-    expect((await configured.request('/api/v1/account/password', { method: 'POST' })).status).toBe(404)
+    const configured = createApp({
+      url: 'https://auth.invalid',
+      publishableKey: 'public-test',
+    })
+    expect(
+      (await configured.request('/api/v1/account/password', { method: 'POST' }))
+        .status,
+    ).toBe(404)
   })
 })

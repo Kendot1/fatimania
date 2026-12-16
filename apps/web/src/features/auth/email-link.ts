@@ -10,7 +10,8 @@ export function createEmailLinkClients(url: string, publicKey: string) {
     let session: string | null = null
     // Keep the SDK verifier across email navigation, but never persist or share its session.
     const storage = {
-      getItem: (key: string) => key === storageKey ? session : localStorage.getItem(key),
+      getItem: (key: string) =>
+        key === storageKey ? session : localStorage.getItem(key),
       setItem: (key: string, value: string) => {
         if (key === storageKey) session = value
         else localStorage.setItem(key, value)
@@ -20,14 +21,24 @@ export function createEmailLinkClients(url: string, publicKey: string) {
         else localStorage.removeItem(key)
       },
     }
-    return createClient(url, publicKey, { auth: {
-      storageKey, storage, flowType: 'pkce', detectSessionInUrl: false, autoRefreshToken: false,
-    } })
+    return createClient(url, publicKey, {
+      auth: {
+        storageKey,
+        storage,
+        flowType: 'pkce',
+        detectSessionInUrl: false,
+        autoRefreshToken: false,
+      },
+    })
   }
   return { signup: create('signup'), recovery: create('recovery') }
 }
 
-const codeSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)
+const codeSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/)
 
 export function useEmailLinkCode() {
   const [code, setCode] = useState(() => {
@@ -39,20 +50,46 @@ export function useEmailLinkCode() {
 
   useLayoutEffect(() => {
     if (window.location.search || window.location.hash) {
-      window.history.replaceState(window.history.state, '', window.location.pathname)
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname,
+      )
     }
   }, [])
 
   return [code, setCode] as const
 }
 
-export async function exchangeEmailLink(client: SupabaseClient, code: string) {
+export async function exchangeEmailLink(
+  client: SupabaseClient,
+  purpose: EmailLinkPurpose,
+  code: string,
+) {
   try {
     const { data, error } = await client.auth.exchangeCodeForSession(code)
-    return !error && Boolean(data.session)
+    if (error || !data.session) return false
   } catch {
     return false
   }
+
+  try {
+    const { data, error } = await client.auth.getClaims()
+    const expected = purpose === 'signup' ? 'email/signup' : 'recovery'
+    const methods = data?.claims.amr
+    if (
+      !error &&
+      methods?.some(
+        (entry) => typeof entry !== 'string' && entry.method === expected,
+      )
+    )
+      return true
+  } catch {
+    // An unverified authentication method cannot authorize this action.
+  }
+
+  await discardEmailLinkSession(client)
+  return false
 }
 
 export async function discardEmailLinkSession(client: SupabaseClient) {

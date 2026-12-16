@@ -8,15 +8,23 @@ export async function confirmAuthorization(
 ): Promise<boolean> {
   if (!authorization.tokenHash || authorization.type !== purpose) return false
   try {
-    const { error } = await client.auth.verifyOtp({ token_hash: authorization.tokenHash, type: purpose })
+    const { error } = await client.auth.verifyOtp({
+      token_hash: authorization.tokenHash,
+      type: purpose,
+    })
     return !error
   } catch {
     return false
   }
 }
 
-export function readConfirmationAuthorization(search: string): { tokenHash: string; type: string } {
+export function readConfirmationAuthorization(search: string): {
+  tokenHash: string
+  type: string
+} {
   const params = new URLSearchParams(search)
-  return { tokenHash: params.get('token_hash') ?? '', type: params.get('type') ?? '' }
+  return {
+    tokenHash: params.get('token_hash') ?? '',
+    type: params.get('type') ?? '',
+  }
 }
-

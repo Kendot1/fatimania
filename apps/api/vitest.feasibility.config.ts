@@ -7,7 +7,9 @@ export default defineConfig({
     include: [
       process.env.AUTH_FEASIBILITY_DATA_API === '1'
         ? 'supabase/tests/auth-feasibility/{session,password,deletion,native-exceptions}.test.ts'
-        : 'supabase/tests/auth-feasibility/closed-surfaces.test.ts',
+        : process.env.AUTH_FEASIBILITY_RECOVERY === '1'
+          ? 'supabase/tests/auth-feasibility/recovery-revocation.test.ts'
+          : 'supabase/tests/auth-feasibility/{closed-surfaces,actual-deletion}.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,
