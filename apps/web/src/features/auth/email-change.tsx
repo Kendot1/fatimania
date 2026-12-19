@@ -1,66 +1,89 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
-function readCallback() {
+const pendingMessage =
+  'Confirmation link accepted. Please proceed to confirm link sent to the other email'
+
+function readCallback(): Callback | null {
   const url = new URL(window.location.href)
   const params = url.searchParams
   const code = params.get('code')
   const tokenHash = params.get('token_hash')
   const type = params.get('type')
   const flowId = params.get('sb_flow_id')
-  const pendingMessage =
-    'Confirmation link accepted. Please proceed to confirm link sent to the other email'
   const fragment = new URLSearchParams(url.hash.slice(1))
+  const error =
+    params.has('error') || params.has('error_code') || fragment.has('error')
   const pending =
-    params.size === 1 &&
+    !error &&
+    [...params.keys()].every(
+      (key) => key === 'message' || key === 'sb_flow_id',
+    ) &&
+    params.getAll('message').length === 1 &&
+    params.getAll('sb_flow_id').length <= 1 &&
+    (flowId === null || /^[A-Za-z0-9_-]{8,64}$/.test(flowId)) &&
     params.get('message') === pendingMessage &&
     fragment.size === 2 &&
+    [...fragment.keys()].every((key) => key === 'message' || key === 'sb') &&
     fragment.get('message') === pendingMessage &&
-    fragment.has('sb')
+    fragment.has('sb') &&
+    fragment.get('sb') === ''
   const valid =
-    !url.hash &&
+    !error &&
     ((code &&
       params.getAll('code').length === 1 &&
       [...params.keys()].every(
         (key) => key === 'code' || key === 'sb_flow_id',
       ) &&
-      (!params.has('sb_flow_id') ||
-        (params.getAll('sb_flow_id').length === 1 &&
-          /^[A-Za-z0-9_-]{8,64}$/.test(flowId ?? ''))) &&
-      /^[A-Za-z0-9_-]{1,128}$/.test(code)) ||
+      params.getAll('sb_flow_id').length <= 1 &&
+      (flowId === null || /^[A-Za-z0-9_-]{8,64}$/.test(flowId)) &&
+      /^[A-Za-z0-9_-]{1,128}$/.test(code) &&
+      (fragment.size === 0 ||
+        (fragment.size === 1 &&
+          fragment.has('sb') &&
+          fragment.get('sb') === ''))) ||
       (tokenHash &&
         type === 'email_change' &&
+        !fragment.size &&
+        params.getAll('token_hash').length === 1 &&
+        params.getAll('type').length === 1 &&
         [...params.keys()].every(
           (key) => key === 'token_hash' || key === 'type',
         ) &&
         /^[A-Za-z0-9_-]{1,256}$/.test(tokenHash)))
   window.history.replaceState(window.history.state, '', url.pathname)
-  return pending
+  if (pending) return { pending: true }
+  return valid
     ? {
-        pending: true,
-        code: undefined,
-        flowId: undefined,
-        tokenHash: undefined,
+        pending: false,
+        code: code ?? undefined,
+        flowId: flowId ?? undefined,
+        tokenHash: tokenHash ?? undefined,
       }
-    : valid
-      ? {
-          pending: false,
-          code: code ?? undefined,
-          flowId: flowId ?? undefined,
-          tokenHash: tokenHash ?? undefined,
-        }
-      : null
+    : null
+}
+
+type Callback = {
+  pending: boolean
+  code?: string
+  flowId?: string
+  tokenHash?: string
 }
 
 export function EmailChangeCallback({ client }: { client: SupabaseClient }) {
-  const [callback] = useState(readCallback)
+  const [callback] = useState<Callback | null>(() => {
+    const value = readCallback()
+    if (value) return value
+    return readCallback()
+  })
+  const started = useRef(false)
   const [state, setState] = useState<
     'pending' | 'guidance' | 'complete' | 'invalid'
   >(callback?.pending ? 'guidance' : callback ? 'pending' : 'invalid')
 
   useLayoutEffect(() => {
-    if (!callback || callback.pending) return
-    let active = true
+    if (!callback || callback.pending || started.current) return
+    started.current = true
     void (async () => {
       try {
         const result = callback.code
@@ -73,17 +96,19 @@ export function EmailChangeCallback({ client }: { client: SupabaseClient }) {
               token_hash: callback.tokenHash!,
               type: 'email_change',
             })
-        if (active)
-          setState(
-            !result.error && Boolean(result.data.user) ? 'complete' : 'invalid',
-          )
+        setState(
+          result.error
+            ? 'invalid'
+            : result.data.user
+              ? 'complete'
+              : callback.code
+                ? 'guidance'
+                : 'invalid',
+        )
       } catch {
-        if (active) setState('invalid')
+        setState('invalid')
       }
     })()
-    return () => {
-      active = false
-    }
   }, [callback, client])
 
   return (

@@ -5,6 +5,7 @@ import {
   exchangeEmailLink,
   useEmailLinkCode,
 } from './email-link'
+import { AuthLayout } from './auth-layout'
 
 export function ForgotPassword({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -15,9 +16,10 @@ export function ForgotPassword({ client }: { client: SupabaseClient }) {
     setPending(true)
     setMessage('')
     try {
-      await client.auth.resetPasswordForEmail(email, {
+      const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       })
+      if (error) throw error
     } catch {
       /* Do not reveal account existence. */
     }
@@ -27,32 +29,43 @@ export function ForgotPassword({ client }: { client: SupabaseClient }) {
     setPending(false)
   }
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1>Recover your password</h1>
-      <form onSubmit={submit} className="grid gap-4">
-        <label>
+    <AuthLayout
+      title="Recover your password"
+      description="We’ll send a secure recovery link if one is available for your account."
+    >
+      <form onSubmit={submit} className="auth-form">
+        <label className="auth-field">
           Email
           <input
-            className="block w-full border p-2"
             type="email"
+            name="email"
+            spellCheck={false}
             required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <button disabled={pending} type="submit">
+        <button className="auth-button" disabled={pending} type="submit">
           {pending ? 'Please wait…' : 'Request recovery'}
         </button>
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p className="auth-message" role="status">
+            {message}
+          </p>
+        )}
       </form>
-      <a href="/sign-in">Back to sign in</a>
-    </main>
+      <nav className="auth-links" aria-label="Account options">
+        <a className="auth-link" href="/sign-in">
+          Back to sign in
+        </a>
+      </nav>
+    </AuthLayout>
   )
 }
 
 export function ResetPassword({ client }: { client: SupabaseClient }) {
-  const [code, setCode] = useEmailLinkCode()
+  const [code, flowId, setCode] = useEmailLinkCode()
   const [password, setPassword] = useState('')
   const [state, setState] = useState<
     'ready' | 'pending' | 'invalid' | 'failed' | 'done'
@@ -69,7 +82,7 @@ export function ResetPassword({ client }: { client: SupabaseClient }) {
     setState('pending')
     setCode(null)
     setPassword('')
-    if (!(await exchangeEmailLink(client, 'recovery', code))) {
+    if (!(await exchangeEmailLink(client, 'recovery', code, flowId))) {
       setState('invalid')
       return
     }
@@ -87,65 +100,78 @@ export function ResetPassword({ client }: { client: SupabaseClient }) {
   }
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-6">
-      <h1>Reset your password</h1>
-      {state === 'ready' && (
-        <form onSubmit={submit} className="grid gap-4">
-          <label>
-            New password
-            <input
-              className="block min-h-11 w-full border p-2"
-              type="password"
-              required
-              autoComplete="new-password"
-              aria-describedby="reset-password-help"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value)
-                setTooShort(false)
-              }}
-            />
-          </label>
-          <p id="reset-password-help">Use at least 12 characters.</p>
-          {tooShort && (
-            <p role="alert">Enter at least 12 characters before continuing.</p>
-          )}
-          <button className="min-h-11" type="submit">
-            Set new password
-          </button>
-        </form>
-      )}
-      {state === 'pending' && <p role="status">Changing your password…</p>}
-      {state === 'done' && (
-        <p role="status">Password changed. Sign in with your new password.</p>
-      )}
-      {state === 'invalid' && (
-        <p role="alert">
-          We couldn’t verify this link. Request a new recovery link.
-        </p>
-      )}
-      {state === 'failed' && (
-        <p role="alert">
-          We couldn’t confirm the password change. Try signing in with your new
-          password, or request a new recovery link.
-        </p>
-      )}
-      <nav aria-label="Password recovery" className="flex flex-wrap gap-x-4">
-        <a
-          className="inline-flex min-h-11 items-center underline"
-          href="/sign-in"
-        >
+    <AuthLayout
+      title="Choose a new password"
+      compact
+      description="Set a new password to secure your account."
+    >
+      <div className="auth-form">
+        {state === 'ready' && (
+          <form onSubmit={submit} className="auth-form">
+            <label className="auth-field">
+              New password
+              <input
+                type="password"
+                name="password"
+                required
+                autoComplete="new-password"
+                aria-describedby={`reset-password-help${tooShort ? ' reset-password-error' : ''}`}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setTooShort(false)
+                }}
+              />
+            </label>
+            <p className="auth-inline-note" id="reset-password-help">
+              Use at least 12 characters.
+            </p>
+            {tooShort && (
+              <p
+                className="auth-message"
+                id="reset-password-error"
+                role="alert"
+              >
+                Enter at least 12 characters before continuing.
+              </p>
+            )}
+            <button className="auth-button" type="submit">
+              Set new password
+            </button>
+          </form>
+        )}
+        {state === 'pending' && (
+          <p className="auth-message" role="status">
+            Changing your password…
+          </p>
+        )}
+        {state === 'done' && (
+          <p className="auth-message" role="status">
+            Password changed. Sign in with your new password.
+          </p>
+        )}
+        {state === 'invalid' && (
+          <p className="auth-message" role="alert">
+            We couldn’t verify this link. Request a new recovery link.
+          </p>
+        )}
+        {state === 'failed' && (
+          <p className="auth-message" role="alert">
+            We couldn’t confirm the password change. Try signing in with your
+            new password, or request a new recovery link.
+          </p>
+        )}
+      </div>
+      <nav aria-label="Password recovery" className="auth-links">
+        <a className="auth-link" href="/sign-in">
           Sign in
         </a>
         {state !== 'done' && state !== 'pending' && (
-          <a
-            className="inline-flex min-h-11 items-center underline"
-            href="/forgot-password"
-          >
+          <a className="auth-link" href="/forgot-password">
             Request a new recovery link
           </a>
         )}
       </nav>
-    </main>
+    </AuthLayout>
   )
 }

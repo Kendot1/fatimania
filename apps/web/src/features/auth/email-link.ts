@@ -23,6 +23,7 @@ export function createEmailLinkClients(url: string, publicKey: string) {
     }
     return createClient(url, publicKey, {
       auth: {
+        experimental: { appendPkceFlowIdToRedirects: true },
         storageKey,
         storage,
         flowType: 'pkce',
@@ -40,12 +41,34 @@ const codeSchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/)
 
-export function useEmailLinkCode() {
-  const [code, setCode] = useState(() => {
+export function useEmailLinkCode(purpose: EmailLinkPurpose = 'recovery') {
+  const [callback, setCallback] = useState(() => {
     const { search, hash } = window.location
-    const params = [...new URLSearchParams(search)]
-    if (hash || params.length !== 1 || params[0][0] !== 'code') return null
-    return codeSchema.safeParse(params[0][1]).data ?? null
+    const params = new URLSearchParams(search)
+    const fragment = new URLSearchParams(hash.slice(1))
+    const errorCode = params.has('error_code')
+    const oauthError = fragment.has('error')
+    const flowId = params.get('sb_flow_id')
+    if (
+      errorCode ||
+      oauthError ||
+      params.getAll('sb_flow_id').length > 1 ||
+      (flowId !== null && !/^[A-Za-z0-9_-]{8,64}$/.test(flowId)) ||
+      (hash &&
+        !(
+          fragment.size === 2 &&
+          fragment.has('message') &&
+          fragment.has('sb') &&
+          fragment.get('sb') === ''
+        )) ||
+      [...params.keys()].some((key) => key !== 'code' && key !== 'type') ||
+      params.getAll('code').length !== 1 ||
+      (params.has('type') &&
+        (params.getAll('type').length !== 1 || params.get('type') !== purpose))
+    )
+      return { code: null, flowId: undefined }
+    const code = codeSchema.safeParse(params.get('code')).data ?? null
+    return { code, flowId: code ? (flowId ?? undefined) : undefined }
   })
 
   useLayoutEffect(() => {
@@ -58,16 +81,24 @@ export function useEmailLinkCode() {
     }
   }, [])
 
-  return [code, setCode] as const
+  return [
+    callback.code,
+    callback.flowId,
+    (code: string | null) =>
+      setCallback({ code, flowId: code ? callback.flowId : undefined }),
+  ] as const
 }
 
 export async function exchangeEmailLink(
   client: SupabaseClient,
   purpose: EmailLinkPurpose,
   code: string,
+  flowId?: string,
 ) {
   try {
-    const { data, error } = await client.auth.exchangeCodeForSession(code)
+    const { data, error } = flowId
+      ? await client.auth.exchangeCodeForSession(code, { flowId })
+      : await client.auth.exchangeCodeForSession(code)
     if (error || !data.session) return false
   } catch {
     return false

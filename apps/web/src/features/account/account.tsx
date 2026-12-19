@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState, type FormEvent } from 'react'
+import { AuthLayout } from '../auth/auth-layout'
 
 type AccountInfo = { email: string; emailConfirmed: boolean }
 type ResultState = 'idle' | 'pending' | 'accepted' | 'unknown' | 'failed'
@@ -26,25 +27,39 @@ export function Account({
   session: Session
   onDeleted: () => void
 }) {
-  const [account, setAccount] = useState<AccountInfo | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
+  const [accountResult, setAccountResult] = useState<{
+    token: string
+    account: AccountInfo | null
+    error: boolean
+  } | null>(null)
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [deleteState, setDeleteState] = useState<ResultState>('idle')
+  const account =
+    accountResult?.token === session.access_token ? accountResult.account : null
+  const loadError =
+    accountResult?.token === session.access_token && accountResult.error
+  const loading = accountResult?.token !== session.access_token
   useEffect(() => {
     let active = true
     void accountRequest(session, 'GET')
       .then(async (response) => {
         if (!response.ok) throw new Error('load')
         const value = (await response.json()) as AccountInfo
-        if (active) setAccount(value)
+        if (active)
+          setAccountResult({
+            token: session.access_token,
+            account: value,
+            error: false,
+          })
       })
       .catch(() => {
-        if (active) setLoadError(true)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
+        if (active)
+          setAccountResult({
+            token: session.access_token,
+            account: null,
+            error: true,
+          })
       })
     return () => {
       active = false
@@ -72,70 +87,79 @@ export function Account({
   }
 
   return (
-    <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1>Your account</h1>
-      {loading && <p role="status">Loading account…</p>}
-      {loadError && (
-        <p role="alert">
-          We couldn’t load your account. Please try again later.
-        </p>
-      )}
-      {account && (
-        <section aria-label="Account details">
-          <p>Email: {account.email}</p>
+    <AuthLayout
+      title="Your account"
+      description="Review your account details and manage account access."
+    >
+      <div className="account-page">
+        {loading && (
+          <p className="auth-message" role="status">
+            Loading account…
+          </p>
+        )}
+        {loadError && (
+          <p className="auth-message" role="alert">
+            We couldn’t load your account. Please try again later.
+          </p>
+        )}
+        {account && (
+          <section className="account-section" aria-label="Account details">
+            <h2>Account details</h2>
+            <p className="account-email">Email: {account.email}</p>
+            <p>
+              Email confirmation:{' '}
+              {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
+            </p>
+          </section>
+        )}
+        <section className="account-section">
+          <h2>Delete account</h2>
           <p>
-            Email confirmation:{' '}
-            {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
+            This permanently deletes your account. You may need to sign in again
+            afterward.
           </p>
+          <form className="grid gap-3" onSubmit={deleteAccount}>
+            <label className="account-field">
+              Current password
+              <input
+                type="password"
+                name="currentPassword"
+                required
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+              />
+            </label>
+            <label className="account-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              I understand this permanently deletes my account.
+            </label>
+            <button
+              className="auth-button"
+              type="submit"
+              disabled={!confirmed || deleteState === 'pending'}
+            >
+              {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
+            </button>
+          </form>
+          {deleteState === 'unknown' && (
+            <p className="auth-message" role="alert">
+              We couldn’t confirm the deletion result. Do not retry yet; sign in
+              or contact support to check your account.
+            </p>
+          )}
+          {deleteState === 'failed' && (
+            <p className="auth-message" role="alert">
+              We couldn’t process the deletion. Check your details and try again
+              later.
+            </p>
+          )}
         </section>
-      )}
-      <section className="space-y-3">
-        <h2>Delete account</h2>
-        <p>
-          This permanently deletes your account. You may need to sign in again
-          afterward.
-        </p>
-        <form className="grid gap-3" onSubmit={deleteAccount}>
-          <label>
-            Current password
-            <input
-              className="min-h-11 w-full border p-2"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={deletePassword}
-              onChange={(e) => setDeletePassword(e.target.value)}
-            />
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            I understand this permanently deletes my account.
-          </label>
-          <button
-            className="min-h-11"
-            type="submit"
-            disabled={!confirmed || deleteState === 'pending'}
-          >
-            {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
-          </button>
-        </form>
-        {deleteState === 'unknown' && (
-          <p role="alert">
-            We couldn’t confirm the deletion result. Do not retry yet; sign in
-            or contact support to check your account.
-          </p>
-        )}
-        {deleteState === 'failed' && (
-          <p role="alert">
-            We couldn’t process the deletion. Check your details and try again
-            later.
-          </p>
-        )}
-      </section>
-    </main>
+      </div>
+    </AuthLayout>
   )
 }

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
+import { AuthLayout } from './auth-layout'
 
 export function Register({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -14,45 +15,51 @@ export function Register({ client }: { client: SupabaseClient }) {
     }
     setPending(true)
     setMessage('')
-    try {
-      await client.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
-      })
-    } catch {
-      /* Avoid revealing account existence. */
-    }
+    const responseError = await (async () => {
+      try {
+        const { error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/confirm`,
+          },
+        })
+        return Boolean(error)
+      } catch {
+        return true
+      }
+    })()
     setPassword('')
     setMessage(
-      'If registration can proceed, a confirmation message may be sent. Check your email or try again later.',
+      responseError
+        ? 'We couldn’t complete that request. If registration can proceed, a confirmation message may be sent. Check your email or try again later.'
+        : 'If registration can proceed, a confirmation message may be sent. Check your email or try again later.',
     )
     setPending(false)
   }
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1>Join Fatimania</h1>
-      <p>
-        Confirm your email to get started. This does not verify student
-        eligibility.
-      </p>
-      <form onSubmit={submit} className="grid gap-4">
-        <label>
+    <AuthLayout
+      title="Join your community"
+      description="Create your account to start finding collaborators. We’ll send an email to confirm your address."
+    >
+      <form onSubmit={submit} className="auth-form">
+        <label className="auth-field">
           Email
           <input
-            className="block w-full border p-2"
             type="email"
+            name="email"
+            spellCheck={false}
             required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label>
+        <label className="auth-field">
           Password
           <input
-            className="block w-full border p-2"
             type="password"
+            name="password"
             required
             minLength={12}
             aria-describedby="password-help"
@@ -61,13 +68,24 @@ export function Register({ client }: { client: SupabaseClient }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <p id="password-help">At least 12 characters.</p>
-        <button disabled={pending} type="submit">
+        <p className="auth-inline-note" id="password-help">
+          At least 12 characters. Email verification does not confirm student
+          eligibility.
+        </p>
+        <button className="auth-button" disabled={pending} type="submit">
           {pending ? 'Please wait…' : 'Create account'}
         </button>
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p className="auth-message" role="status">
+            {message}
+          </p>
+        )}
       </form>
-      <a href="/sign-in">Sign in or resend confirmation</a>
-    </main>
+      <nav className="auth-links" aria-label="Account options">
+        <a className="auth-link" href="/sign-in">
+          Already have an account? Sign in
+        </a>
+      </nav>
+    </AuthLayout>
   )
 }

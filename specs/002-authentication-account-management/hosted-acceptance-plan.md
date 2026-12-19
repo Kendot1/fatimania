@@ -1,0 +1,41 @@
+# Hosted acceptance plan — Feature 002
+
+Status: prepared, NOT RUN. Manual acceptance requires owner-confirmed Fatimania project ref and environment. Use disposable synthetic accounts only. Do not run migrations, change hosted Auth settings, or use Foodcast. Obtain approval for exact changes before any hosted configuration or database writes. Settings password change remains NO-GO and unexposed; email-change UI/API remains unexposed until its full callback matrix passes.
+
+## Environment preflight (must pass first)
+
+- Owner confirms exact Supabase project name, ref and environment role. Read back metadata through the project-ref-pinned read-only MCP connection; confirm project is the intended development environment and production is not targeted. Do not rely on local `project_id` as hosted identity.
+- Capture sanitized project ref, Auth/client versions, redirect allow-list and current environment provenance. Never print/store credentials, confirmation URLs, codes, tokens or full email bodies. Configure only ignored environment files with the public URL and publishable key; API uses same URL and publishable key. No privileged key in browser or ordinary account requests.
+- Confirm hosted signup/confirmation settings, minimum password length (12, no category rules), double email confirmation, development-only exact redirects, and isolated email delivery. Do not change these settings without owner approval. Production email is not part of this development test.
+- Inspect migration history and schema inventory read-only before tests; compare against repository migrations (currently no `supabase/migrations/` directory). Do not create account mirror tables. Do not run SQL writes or migrations.
+- Verify the correct identified API listener/configuration, expected frontend origin, callback routes and health. Do not restart an unidentified process. Confirm no project-bound API calls can point to Foodcast.
+
+## Test matrix and evidence
+
+For each case record PASS/FAIL/BLOCKED/NOT RUN, sanitized timestamp, test ID, project ref, Auth/client version, browser/viewport where applicable, observed status/outcome, and cleanup confirmation. Never record secrets, tokens or actual confirmation links.
+
+| Area | Positive case | Required denial/failure cases | Evidence |
+| --- | --- | --- | --- |
+| Registration & confirmation (FR-001–002, 007, 010; US1) | Disposable non-institutional address; 12-char password; generic acknowledgement; receive dev email; confirm correct purpose; then sign in; verify no student eligibility granted | 11-char denied at UI and provider; no category requirements; duplicate/nonexistent response parity; missing delivery; invalid, expired, replayed, wrong-purpose confirmation; confirmation never implies student status | UI/browser evidence; email event ID (not link/body); provider status; sign-in before/after; sanitized response comparisons |
+| Sign-in/out (FR-003–005, 007; US2) | Confirmed user signs in, reload persists session, sign out ends current local session | Unconfirmed and wrong-password responses generic; unauthenticated, expired, revoked and cross-user account/API requests denied; still-unexpired revoked token checked at Hono | Browser and API status matrix; token values never retained; confirm no private response body |
+| Recovery (FR-006–007; US3) | Request recovery generically; valid recovery authorization changes password; new password works | Unknown address same acknowledgement; 11-char rejected; invalid/expired/consumed/wrong-purpose denied; old password rejected; all pre-existing sessions denied at API and applicable direct data boundary, including still-unexpired tokens | Browser/provider results; separate-session checks; API/direct Data API denial; no reset links stored |
+| Email change (FR-015, SC-008; US4) | Only through test-only/approved flow after route and callback are verified; require current-password app reauth; use two disposable mailboxes; confirm old then new, and new then old; existing address effective until both; inspect actual session/device outcomes | Missing/wrong password; duplicate/unavailable target (no enumeration); each single-link pending state; invalid, expired, replayed, wrong-purpose; interrupted/lost response; replacement request behavior; redirect mismatch; old email remains effective until completion | Request event IDs; browser callback and resulting account identity read; both orders; pending/success/error states; session claims/refresh outcomes on independent sessions. No all-session promise unless observed. Keep feature unexposed until all mandatory cases pass. |
+| Account/API authorization (FR-005, 008–009, 016; NFR-002) | Authenticated caller GET sees only own email/confirmation; protected deletion route only if deletion GO and synthetic account; user-scoped client | No bearer, invalid/expired/revoked, other user, malformed/extra query/body, dependency unavailable; cross-user access denied. For any exposed tables/views/RPC, test anonymous/owner/other-user and direct PostgREST read/write according to actual grants and policy. | API response status/schema; data boundary outcomes; policy and grants inventory read-only. Do not invoke deletion unless separately approved disposable fixture and verified cleanup. |
+| Authenticated accessibility (FR-011–012; US5/T057) | Real valid session opens account at 320x800 and 1440x900; keyboard reaches/activates controls; visible focus; labels, loading, success and failure are announced | Session expiry/change clears prior user data; request failure shows safe feedback; deletion cancellation/outcome only if capability GO; no horizontal overflow or inaccessible navigation | Browser/video/screenshots sanitized of identities; viewport sizes; keyboard traversal notes; screen-reader/axe results if available; explicitly distinguish unauthenticated shell tests from authenticated acceptance |
+
+## RLS applicability to current architecture
+
+Current inspected code uses Supabase Auth in the browser for registration, confirmation, sign-in and recovery. Hono validates bearer tokens with Auth `/user` and creates a caller-token Supabase client (`apps/api/src/middleware/auth.ts`). Account GET reads the Auth user claims returned by Hono and does not query Postgres. Account deletion calls Auth Admin only after password and identity verification. The email-change mutation is test-only; no application-owned table is present in repository migrations.
+
+Therefore, RLS tests apply only if an actual Postgres table/view/RPC/Storage resource is exposed or used by a flow. For current account GET, verify Hono Auth authorization and no database-backed account mirror; RLS is not the enforcement layer for Auth user metadata. For any SQL objects discovered in hosted inventory, inspect grants and RLS flags/policies read-only, then test direct requests using anon, owner, another user, and revoked/expired identity only after exact object scope is known. MCP tools currently do not expose policy/grant definitions; without an approved read-only query method, policy predicates and grants remain unverified. Do not add a migration just to satisfy a generic RLS checklist when there is no app table. Avoid `execute_sql` until server-enforced read-only capability is documented and approved.
+
+## Migration/configuration gate
+
+No migrations are present in the repository. Do not invent or apply schema changes for auth-only flows. If inspection reveals a concrete mismatch, propose a minimal exact SQL/config diff with target ref, object names, purpose, RLS/grant impact, rollback and tests; request owner approval before any hosted mutation. Do not reset hosted databases or alter project billing/tier/settings without approval.
+
+## Acceptance exit criteria
+
+- Correct development project identity and isolation confirmed; public env configured safely; production untouched.
+- Required positive and negative cases above have observed evidence. All mandatory API authorization, provider, both email-change orders, and authenticated T057 criteria pass.
+- Settings password change remains hidden/NO-GO; email change remains hidden if any required provider callback/reauth/accessibility case fails or is unverified.
+- T038 is separate and remains open until five real participant results exist.

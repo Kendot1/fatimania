@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
+import { AuthLayout } from './auth-layout'
 
 export function SignIn({
   client,
@@ -44,58 +45,77 @@ export function SignIn({
     }
     setPending(true)
     try {
-      await signupClient.auth.resend({
+      const { error } = await signupClient.auth.resend({
         type: 'signup',
         email,
         options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
       })
+      if (error) throw error
+      setMessage(
+        'If confirmation is needed, a message may be sent. Please try again later if needed.',
+      )
     } catch {
-      /* Keep the response non-enumerating. */
+      setMessage(
+        'We couldn’t complete that request. If confirmation is needed, a message may be sent. Please try again later.',
+      )
     }
-    setMessage(
-      'If confirmation is needed, a message may be sent. Please try again later if needed.',
-    )
     setPending(false)
   }
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1>Sign in to Fatimania</h1>
-      <form onSubmit={submit} className="grid gap-4">
-        <label>
+    <AuthLayout
+      title="Sign in to Fatimania"
+      description="Welcome back. Sign in to pick up where you left off."
+    >
+      <form onSubmit={submit} className="auth-form">
+        <label className="auth-field">
           Email
           <input
-            className="block w-full border p-2"
             type="email"
+            name="email"
+            spellCheck={false}
             required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label>
+        <label className="auth-field">
           Password
           <input
-            className="block w-full border p-2"
             type="password"
+            name="password"
             required
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <button disabled={pending} type="submit">
+        <button className="auth-button" disabled={pending} type="submit">
           {pending ? 'Please wait…' : 'Sign in'}
         </button>
-        <button disabled={pending} type="button" onClick={() => void resend()}>
-          Resend confirmation
-        </button>
-        {message && <p role="alert">{message}</p>}
+        {message && (
+          <p className="auth-message" role="alert">
+            {message}
+          </p>
+        )}
       </form>
-      <nav>
-        <a href="/register">Create account</a> ·{' '}
-        <a href="/forgot-password">Forgot password?</a>
+      <nav className="auth-links" aria-label="Sign in options">
+        <a className="auth-link" href="/register">
+          Create account
+        </a>
+        <a className="auth-link" href="/forgot-password">
+          Forgot password?
+        </a>
       </nav>
-    </main>
+      <button
+        className="auth-button auth-button-secondary auth-resend"
+        disabled={pending}
+        type="button"
+        onClick={() => void resend()}
+      >
+        Resend confirmation
+      </button>
+    </AuthLayout>
   )
 }
 
@@ -122,11 +142,19 @@ export function SignOut({
     }
   }
   return (
-    <div>
-      <button disabled={pending} onClick={() => void signOut()}>
+    <div className="account-page">
+      <button
+        className="auth-button auth-button-secondary"
+        disabled={pending}
+        onClick={() => void signOut()}
+      >
         {pending ? 'Signing out…' : 'Sign out'}
       </button>
-      {message && <p role="alert">{message}</p>}
+      {message && (
+        <p className="auth-message" role="alert">
+          {message}
+        </p>
+      )}
     </div>
   )
 }

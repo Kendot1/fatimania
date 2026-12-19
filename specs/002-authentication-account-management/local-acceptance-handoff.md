@@ -1,0 +1,20 @@
+# Feature 002 browser acceptance notes
+
+Record actual evidence only. Do not store credentials, tokens, callback URLs, or message bodies.
+
+## Current blockers
+- GitGuardian incident 43313364: `Generic Password` in mocked test fixture `apps/web/src/features/auth/email-link.test.tsx` at published commit `c7e29dea5354c5e68179dc4d6880827cabdcdfa6`, line 64. The source context is a mocked `updateUser({ password: ... })` assertion and a static recovery test password. Current fixture now composes a replacement value. Historical PR scan remains failed. No operational credential found; rotation is not indicated. Resolve via GitGuardian dashboard/new scan; do not rewrite history or bypass.
+- Browser test services: port 3000 is the current `apps/api/src/index.ts` listener but its account endpoint returns 503; 3001 is an out-of-tree `.local-auth-test-server.ts` with unavailable source. Both are occupied. Vite at 5173 is the pre-existing lock holder; port 5174 is another already-running Fatimania Vite instance. None were stopped or reused for mutation tests. The public API account at 3001 returned 401 without bearer credentials; this does not show service readiness for this feature.
+- Supabase primary Auth v2.199.0 / Mailpit respond 200. Local redirects whitelist the existing callback host `localhost:5173`, not a fresh alternate test host. API listener runtime config was not inspected; do not infer env contents from `.env` files.
+- No Playwright package/CLI is configured. Managed browser is 764px; requested 320/1440 viewport cannot be configured with this browser harness. Unit tests do not satisfy that browser matrix.
+- `specify` 1.5.0 exposes Spec Kit commands but no `speckit` shell executable, and project integration status says Hermes is installed with 8 managed files modified. `speckit.implement` was not run: its skill requires asking the owner to proceed when the reviewer-owned checklist has unchecked items without explicit authorization. Three criteria remain unchecked; notes accept the technology-specific exceptions but say reviewer-owned markers stay unchanged, which does not explicitly authorize bypassing the implement gate. The official convergence step depends on implementation; neither command has run.
+
+## Executed this session
+- Verified local Auth and Mailpit health HTTP 200; Vite 5173/5174 HTTP 200; API 3000/3001 health HTTP 200; API account 3000=503, 3001=401 without bearer, email-change POST 3000=404.
+- Read-only PID/command inspection confirms current Fatimania processes on each API/Vite listener. Existing processes were not stopped or modified.
+- Managed browser route checks: sign-in and signup render, unauthenticated `/account` redirects to sign-in. At available 764 CSS px signup form has no horizontal overflow, labels and native form validation work, and keyboard tab traversal reaches email, password, submit and navigation in order with `:focus-visible` true on controls. This is not evidence at 320/1440 widths, authenticated states, keyboard activation, or full accessibility conformance.
+- Source-level feedback gap fixed in the current uncommitted diff: registration and resend now distinguish returned provider failure from generic accepted response while keeping failure text non-enumerating. Added mocked retry-guidance tests for both. Focused web accessibility suite now passes 8 tests; web lint and typecheck pass. This does not prove live provider error semantics or browser accessibility.
+- Started no additional services because all normal candidate ports were occupied and alternate callback origins are not allowlisted. No account or email was created in this pass.
+- Latest full checks after accessibility-test formatting: `pnpm run test` passed (66 web / 57 API), lint, typecheck, `format:check`, build and `git diff --check` passed. Vite chunk 557.91 kB (>500 kB) warning remains.
+- Email callback integration and both link orders have not been rerun in browser; do not call them accepted.
+- T038 remains open without real participant evidence.

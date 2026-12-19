@@ -98,8 +98,9 @@ export function createAccountRouter(options?: AuthOptions) {
       return null
     }
   })()
-  // Mount only in an explicitly configured test instance until acceptance.
-  if (redirect) {
+  // Keep the mutation endpoint disabled outside tests until the full browser
+  // and provider acceptance matrix has passed.
+  if (redirect && process.env.NODE_ENV === 'test') {
     router.post('/email-change', noStore, bearer, async (c) => {
       const parsed = z
         .strictObject({
