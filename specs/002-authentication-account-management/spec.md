@@ -193,6 +193,10 @@ A user navigates authentication and account screens on mobile or desktop using a
 - **SC-007**: In the acceptance matrix, password change and account deletion succeed only after their required reauthentication and confirmation; the account interface requests current-password reauthentication before email changes. Tested missing or failed reauthentication, missing confirmation, cancelled deletion and invalid email confirmations do not change effective account information through the application. All tested prior sessions and credentials are denied after completed deletion.
 - **SC-008**: Using disposable local accounts, verify both native email confirmations are required, the existing address stays effective until completion, and expired, invalid and consumed links are rejected. Record actual provider session and device behavior without asserting an unverified all-session or cross-device guarantee. If native behavior cannot meet the revised security and user-experience requirements, defer the interface for owner review.
 
+### Owner-approved usability timing (2026-12-19)
+
+Complete the website before bringing in real users. The moderated portions of SC-001, SC-002, SC-003, and SC-006 are deferred to pre-pilot, before any real-user access. They are not run or passed, and their participant counts and thresholds are unchanged. This deferral does not block the internal Feature 002 merge after technical acceptance, nor does it waive any technical criterion, including the negative recovery cases in SC-003.
+
 ### Approved scope revision
 
 The owner approved retaining native Supabase Auth and replacing the previous email-change cross-device, custom supersession, and all-session invalidation guarantees with verified native behavior. Application-level email-change reauthentication is not necessarily enforced by the provider; this is an explicit security trade-off, not a verified provider guarantee. Password recovery and account-deletion security requirements are unchanged. No custom identity or confirmation infrastructure is approved.

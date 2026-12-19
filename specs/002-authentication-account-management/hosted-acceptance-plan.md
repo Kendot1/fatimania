@@ -38,4 +38,4 @@ No migrations are present in the repository. Do not invent or apply schema chang
 - Correct development project identity and isolation confirmed; public env configured safely; production untouched.
 - Required positive and negative cases above have observed evidence. All mandatory API authorization, provider, both email-change orders, and authenticated T057 criteria pass.
 - Settings password change remains hidden/NO-GO; email change remains hidden if any required provider callback/reauth/accessibility case fails or is unverified.
-- T038 is separate and remains open until five real participant results exist.
+- T038 and T046 are deferred, not run. Complete the five-participant study before admitting real users; it is not an internal Feature 002 merge prerequisite. All technical acceptance criteria above remain unchanged.
