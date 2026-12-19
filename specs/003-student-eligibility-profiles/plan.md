@@ -1,0 +1,36 @@
+# Implementation Plan: OLFU School Mailbox Eligibility and Private Profiles
+
+**Branch**: feature/003-student-eligibility-profiles | **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md)
+**Status**: Draft. No implementation or hosted mutation authorized by this plan. Feature 002 must be accepted and merged, and the owner must approve the Feature 003 documents, before implementation.
+
+## Summary and technical context
+Existing React/Vite/TypeScript/React Router UI, Hono/Zod modular Node API, native Supabase Auth + versioned PostgreSQL/RLS, Node 24 and pnpm 10.25.0. No new identity system or service. Local Vitest, Testing Library, Hono request tests, disposable Supabase/RLS integration and actual browser entry-point tests; CI lint, typecheck, test, build and format. No performance claims without measurements.
+
+## Constitution check
+Conditional pass only: confirmed effective mailbox, active operator invite grant and affirmative adult self-attestation are independent, necessary gate inputs; neither the mailbox nor the attestation proves age or enrollment. Explicit consent, private default, minimal shared projection and synthetic-only tests apply. No real directory before moderation/report/block and rollout approval. Prove independent live authorization and RLS; unavailable mandatory guarantees are NO-GO for the affected path. Recheck after feasibility and before review.
+
+## Structure
+- apps/web/src/features/profiles/: status, draft/editor/preview, consent and directory states using existing primitives.
+- apps/api/src/modules/profiles/: one API module with internal eligibility and directory logic, caller-bound routes, validation and repository; register both route prefixes in the existing API.
+- supabase/migrations/ and supabase/tests/: minimal reviewed additive schema, grants/RLS and synthetic direct-boundary tests after gate.
+- specs/003-student-eligibility-profiles/: spec, plan, tasks, UX, security design and evidence.
+
+## Data and contracts
+- Account-keyed `student_profiles`: alias 1–50 characters, one supported self-reported campus, up to 10 distinct skills 1–32 characters, optional owner-only plain-text bio ≤280 characters, and timestamps. No account email copy. Confirmed account deletion must cascade to owned profile, grants and attestation; profile deletion removes its skills and consent without deleting Auth or its eligibility records.
+- Resolve the current confirmed mailbox from trusted provider data and exact private allowlist; real default empty. Pending candidates do not qualify under Feature 002: use the old address while it remains effective and confirmed. Keep operator-only provision and revocation of the invite grant with account key, expiry, revocation and version. Track a separate affirmative attestation decision without date of birth or proof. Deny on absent or negative attestation; only the caller affirms for themselves, apart from operator-recorded synthetic fixtures. The attestation action cannot issue or revive a grant.
+- `GET /api/v1/profile/me` returns separate gate statuses and the live owner’s draft, if any. `PUT` and `DELETE /api/v1/profile/me` change the draft or delete it; `PUT /api/v1/profile/me/discoverability` changes opt-in status explicitly. The dedicated self-attestation action is caller-bound. Derive identity from the verified session, use strict Zod shapes, reject owner/grant/consent injection, return generic denials and no-store.
+- `GET /api/v1/directory/profiles` returns a bounded list with alias, campus and skills only. Optional filter is an approved campus code, not an authorization boundary. No text search, detail routes, raw records or client-selected projection. Lock the response cap in the reviewed contract.
+- Raw owner rows default deny; live owner can read/unpublish/delete own draft if eligibility lost, but no edit/new publication. Independently verify correct RLS/direct boundary. Directory requires live eligible viewer and eligible opted-in target; output exact allowed fields only; no general table exposure or routine service-role bypass. Any narrowly scoped helper trusted caller binding, minimal grants, fixed search path, reviewed scope.
+- Store explicit opt-in separately, bound to the authoritative eligibility revision (effective confirmed mailbox, allowlist decision, grant and attestation), governing consent policy and exact shared-card revision. Check the preview revision at opt-in and persist approval only if current. Stale requests cannot enable visibility; an unknown reply cannot establish success. Reconcile against the server’s current approval status before displaying publication.
+- Invalidate consent on effective mailbox change, governing consent revision change, any eligibility lapse even without a directory read, or a shared alias/campus/skills edit. A private-bio-only edit does not change the shared-card revision. Results hide the prior card by the next read and require a new preview and explicit opt-in; if reliable tracking is infeasible, keep the directory off. No shared cache; clear retained results on caller/session/eligibility change.
+- Synthetic directory feature configuration limited to proven isolated test environment without real grants or production bypass/client flag. Live allowlist empty, real directory disabled until separate approval.
+
+## Mandatory feasibility and rollout
+After Feature 002 acceptance and merge and owner approval of the Feature 003 documents, prove live caller status, effective confirmed mailbox during pending/completed changes, independent invite and attestation decisions, and direct RLS denial even for a stale, unexpired revoked token. Prove invalidation on eligibility lapse/regain without intervening reads, effective mailbox and governing consent revisions, and shared-card edits, while preserving consent for private-bio-only edits. Prove cross-user privacy and authenticated owner control. Provider or database failure on a mandatory requirement keeps the affected path closed. Synthetic only; no hosted configuration or migrations.
+
+Versioned additive migrations with no new access before policies work; assert disposable instance identity, test clean and rollback/disablement, check hard deletion/cascade and unrelated-user preservation. Prefer app feature disable/revoke grants and forward compensating migration, no destructive rollback or remote reset. Review actual retention before real data.
+
+## Execution loop
+Specify and clarify → review scope → plan contracts, migration/test fixtures and risk → test-first tasks → analyze requirements, constitution and Feature 002 gate → await document approval → implement synthetic slices → independent review → unit, API, DB/RLS and browser E2E including negative cases, fresh opt-in, deletion, session transitions, accessibility and all five CI checks → publish scoped PR with truthful PASS/FAIL/BLOCKED/NOT RUN evidence → merge only after gates.
+
+SC-003 is a merge gate for Feature 003: separately approve and run a study with synthetic data, record keyboard/mobile/desktop evidence, and show at least four of five participants complete save, preview and opt-out unaided and explain the audience. Mark BLOCKED until measured, not passed on automated checks or a prepared protocol. A real invited-adult pilot and rollout review are later, separate decisions; real discovery stays closed.
