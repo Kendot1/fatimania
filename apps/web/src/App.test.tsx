@@ -11,7 +11,10 @@ let App: typeof import('./App').default
 
 beforeAll(async () => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://auth-routing.invalid')
-  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-public-key')
+  vi.stubEnv(
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'sb_publishable_12345678901234567890',
+  )
   App = (await import('./App')).default
 })
 
@@ -35,6 +38,7 @@ it.each([
     vi.stubGlobal('fetch', request)
     window.history.replaceState(null, '', route)
     render(<App />)
+    await screen.findByLabelText('Email')
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'person@example.test' },
     })
@@ -50,8 +54,12 @@ it.each([
     ]
     const url = new URL(input)
     expect(url.pathname).toBe(endpoint)
-    expect(url.searchParams.get('redirect_to')).toBe(
+    const redirect = new URL(url.searchParams.get('redirect_to')!)
+    expect(redirect.origin + redirect.pathname).toBe(
       window.location.origin + callback,
+    )
+    expect(redirect.searchParams.get('sb_flow_id')).toMatch(
+      /^[A-Za-z0-9_-]{8,64}$/,
     )
     expect(JSON.parse(String(init.body))).toMatchObject({
       code_challenge: expect.any(String),
@@ -60,7 +68,7 @@ it.each([
   },
 )
 
-it('does not consume unsolicited email-change fragment credentials', async () => {
+it('rejects unsolicited email-change fragment credentials without contacting Auth', async () => {
   const request = vi.fn(async () => Response.json({}))
   vi.stubGlobal('fetch', request)
   window.history.replaceState(
@@ -70,9 +78,10 @@ it('does not consume unsolicited email-change fragment credentials', async () =>
   )
   render(<App />)
   expect(
-    await screen.findByRole('heading', { name: 'Sign in to Fatimania' }),
+    await screen.findByRole('heading', { name: 'Confirm email change' }),
   ).toBeTruthy()
-  expect(window.location.pathname).toBe('/sign-in')
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(window.location.pathname).toBe('/auth/email-change')
   expect(window.location.search + window.location.hash).toBe('')
   expect(request).not.toHaveBeenCalled()
 })
