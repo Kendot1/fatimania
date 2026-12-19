@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
 import { AuthLayout } from './auth-layout'
 
+const resendEmailError = 'Enter a valid email address first.'
+
 export function SignIn({
   client,
   signupClient,
@@ -15,6 +17,7 @@ export function SignIn({
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const invalidEmail = message === resendEmailError
   async function submit(event: FormEvent) {
     event.preventDefault()
     setPending(true)
@@ -40,7 +43,7 @@ export function SignIn({
   }
   async function resend() {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setMessage('Enter a valid email address first.')
+      setMessage(resendEmailError)
       return
     }
     setPending(true)
@@ -75,8 +78,13 @@ export function SignIn({
             spellCheck={false}
             required
             autoComplete="email"
+            aria-invalid={invalidEmail || undefined}
+            aria-describedby={invalidEmail ? 'resend-email-error' : undefined}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              if (invalidEmail) setMessage('')
+            }}
           />
         </label>
         <label className="auth-field">
@@ -94,7 +102,11 @@ export function SignIn({
           {pending ? 'Please wait…' : 'Sign in'}
         </button>
         {message && (
-          <p className="auth-message" role="alert">
+          <p
+            className="auth-message"
+            id={invalidEmail ? 'resend-email-error' : undefined}
+            role="alert"
+          >
             {message}
           </p>
         )}
