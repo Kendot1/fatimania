@@ -99,19 +99,17 @@ function ProtectedAccount() {
     return <Navigate to="/sign-in" replace />
   const { session } = auth
   return (
-    <>
-      <Account
-        key={session.user.id}
-        session={session}
-        onDeleted={() => void finishDeletion(session.user.id)}
-      />
-      <div className="account-signout">
+    <Account
+      key={session.user.id}
+      session={session}
+      onDeleted={() => void finishDeletion(session.user.id)}
+      sessionActions={
         <SignOut
           client={auth.client}
           onSignedOut={() => navigate('/sign-in', { replace: true })}
         />
-      </div>
-    </>
+      }
+    />
   )
 }
 

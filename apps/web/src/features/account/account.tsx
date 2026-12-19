@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react'
 import { AuthLayout } from '../auth/auth-layout'
 
@@ -51,9 +52,11 @@ async function deletionFailure(
 export function Account({
   session,
   onDeleted,
+  sessionActions,
 }: {
   session: Session
   onDeleted: () => void
+  sessionActions?: ReactNode
 }) {
   const [accountResult, setAccountResult] = useState<{
     token: string
@@ -154,6 +157,7 @@ export function Account({
             </p>
           </section>
         )}
+        {sessionActions}
         <section className="account-section">
           <h2>Delete account</h2>
           <p>

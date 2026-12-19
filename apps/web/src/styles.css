@@ -543,10 +543,6 @@ a {
   display: grid;
   gap: 26px;
 }
-.account-signout {
-  width: min(100% - 48px, 410px);
-  margin: 0 auto 36px;
-}
 .auth-config-error {
   grid-template-columns: 1fr;
   align-items: center;

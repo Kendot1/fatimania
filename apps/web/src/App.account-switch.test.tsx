@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import type { Session } from '@supabase/supabase-js'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
@@ -238,4 +245,43 @@ it('signs out and returns to sign-in after deletion for the unchanged owner', as
   expect(sdk.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
   await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
   expect(window.location.pathname).toBe('/sign-in')
+})
+
+it('offers sign-out in the single main landmark before the destructive form', async () => {
+  fixtureFetch()
+  sdk.signOut
+    .mockResolvedValueOnce({ error: new Error('fixture failure') })
+    .mockImplementationOnce(async () => {
+      sdk.getSession.mockResolvedValue({ data: { session: null }, error: null })
+      receiveSession('SIGNED_OUT', null)
+      return { error: null }
+    })
+  render(<App />)
+  await screen.findByText('Email: first@example.test')
+
+  const landmarks = screen.getAllByRole('main')
+  expect(landmarks).toHaveLength(1)
+  const accountMain = within(landmarks[0])
+  const signOut = accountMain.getByRole('button', { name: 'Sign out' })
+  const password = accountMain.getByLabelText('Current password')
+  expect(
+    signOut.compareDocumentPosition(password) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+
+  fireEvent.click(signOut)
+  expect((await accountMain.findByRole('alert')).textContent).toContain(
+    'Could not confirm sign out.',
+  )
+  expect(window.location.pathname).toBe('/account')
+  fireEvent.click(accountMain.getByRole('button', { name: 'Sign out' }))
+
+  await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+  expect(window.location.pathname).toBe('/sign-in')
+  expect(screen.getAllByRole('main')).toHaveLength(1)
+  expect(screen.queryByText('Email: first@example.test')).toBeNull()
+  expect(sdk.signOut.mock.calls).toEqual([
+    [{ scope: 'local' }],
+    [{ scope: 'local' }],
+  ])
 })
