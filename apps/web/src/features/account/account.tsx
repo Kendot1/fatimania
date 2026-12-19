@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthLayout } from '../auth/auth-layout'
 
 type AccountInfo = { email: string; emailConfirmed: boolean }
@@ -20,6 +20,28 @@ async function accountRequest(
   })
 }
 
+async function deletionFailure(
+  response: Response,
+): Promise<'failed' | 'unknown'> {
+  if ([400, 401, 429].includes(response.status)) return 'failed'
+  if (response.status === 503) {
+    // Our API uses 503 for both definitive refusals and uncertain outcomes.
+    // Never encourage a retry for unexpected or unreadable responses.
+    const body: unknown = await response.json().catch(() => null)
+    if (
+      body &&
+      typeof body === 'object' &&
+      'error' in body &&
+      (body.error === 'Authentication unavailable' ||
+        body.error === 'Account operation unavailable' ||
+        body.error === 'Account operation failed')
+    ) {
+      return 'failed'
+    }
+  }
+  return 'unknown'
+}
+
 export function Account({
   session,
   onDeleted,
@@ -35,6 +57,8 @@ export function Account({
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [deleteState, setDeleteState] = useState<ResultState>('idle')
+  const deletionLocked = useRef(false)
+  const deletionBlocked = deleteState !== 'idle' && deleteState !== 'failed'
   const account =
     accountResult?.token === session.access_token ? accountResult.account : null
   const loadError =
@@ -68,22 +92,25 @@ export function Account({
 
   async function deleteAccount(event: FormEvent) {
     event.preventDefault()
+    if (deletionLocked.current || !confirmed || !deletePassword) return
+    // Lock synchronously: duplicate submit events can arrive before a render.
+    deletionLocked.current = true
     setDeleteState('pending')
+    let outcome: 'accepted' | 'failed' | 'unknown'
     try {
       const response = await accountRequest(session, 'DELETE', {
         currentPassword: deletePassword,
         confirmDeletion: confirmed,
       })
-      if (response.status === 204) {
-        setDeleteState('accepted')
-        onDeleted()
-        return
-      }
-      setDeleteState(response.status >= 500 ? 'unknown' : 'failed')
+      outcome =
+        response.status === 204 ? 'accepted' : await deletionFailure(response)
     } catch {
-      setDeleteState('unknown')
+      outcome = 'unknown'
     }
+    if (outcome === 'failed') deletionLocked.current = false
+    setDeleteState(outcome)
     setDeletePassword('')
+    if (outcome === 'accepted') onDeleted()
   }
 
   return (
@@ -141,7 +168,7 @@ export function Account({
             <button
               className="auth-button"
               type="submit"
-              disabled={!confirmed || deleteState === 'pending'}
+              disabled={!confirmed || deletionBlocked}
             >
               {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
             </button>

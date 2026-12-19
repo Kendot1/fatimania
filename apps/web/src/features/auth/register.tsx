@@ -9,7 +9,7 @@ export function Register({ client }: { client: SupabaseClient }) {
   const [message, setMessage] = useState('')
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (password.length < 12) {
+    if (Array.from(password).length < 12) {
       setMessage('Password must be at least 12 characters.')
       return
     }

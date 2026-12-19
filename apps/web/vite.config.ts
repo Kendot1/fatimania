@@ -6,18 +6,37 @@ import { containsPrivilegedBrowserEnv } from './src/auth-config.js'
 
 const browserEnvKeys = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
 
+// Classify recognizable privileged key values without logging their contents.
+function isRecognizablePrivilegedValue(value: string | undefined): boolean {
+  const candidate = value?.trim() ?? ''
+  if (candidate.startsWith('sb_secret_')) return true
+  const match = /^[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+$/.exec(
+    candidate,
+  )
+  if (!match) return false
+  try {
+    return (
+      JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'))?.role ===
+      'service_role'
+    )
+  } catch {
+    return false
+  }
+}
+
 export function validateBrowserBuildEnvironment(
   mode: string,
   env: Record<string, string | undefined>,
 ) {
   const configuredKeys = browserEnvKeys.filter((key) => env[key]?.trim())
-  const privilegedVars = Object.entries(env).filter(([key]) =>
+  const browserVars = Object.entries(env).filter(([key]) =>
     key.startsWith('VITE_'),
   )
   if (
     containsPrivilegedBrowserEnv(
-      privilegedVars.map(([key, value]) => `${key}=${value ?? ''}`).join('\n'),
-    )
+      browserVars.map(([key, value]) => `${key}=${value ?? ''}`).join('\n'),
+    ) ||
+    browserVars.some(([, value]) => isRecognizablePrivilegedValue(value))
   ) {
     throw new Error(
       'Privileged Supabase credentials cannot be configured as browser variables.',
@@ -33,12 +52,14 @@ export function validateBrowserBuildEnvironment(
   }
   if (mode === 'production') {
     const url = env.VITE_SUPABASE_URL
-    const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
     if (!/^https:\/\/[^\s/]+\.supabase\.co\/?$/.test(url ?? '')) {
       throw new Error(
         'Production browser auth URL must be a hosted Supabase HTTPS project URL.',
       )
     }
+  }
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
+  if (key?.trim()) {
     let legacyAnon = false
     try {
       const segments = key?.split('.') ?? []
@@ -52,7 +73,7 @@ export function validateBrowserBuildEnvironment(
     }
     if (!/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key ?? '') && !legacyAnon) {
       throw new Error(
-        'Production browser auth key must be a public Supabase publishable or anon key.',
+        'Browser auth key must be a public Supabase publishable or anon key.',
       )
     }
   }

@@ -12,10 +12,13 @@ export function createApp(auth?: AuthOptions) {
     c.json({ status: 'ok', application: 'Fatimania', service: 'API' }),
   )
 
+  app.get('/api/v1/account', async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    await next()
+  })
   if (auth) {
     const bearer = createBearerAuth(auth)
     app.get('/api/v1/account', bearer, (c) => {
-      c.header('Cache-Control', 'no-store')
       if (Object.keys(c.req.query()).length > 0) {
         return c.json({ error: 'Unexpected query parameters' }, 400)
       }

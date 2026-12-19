@@ -61,7 +61,9 @@ export function useEmailLinkCode(purpose: EmailLinkPurpose = 'recovery') {
           fragment.has('sb') &&
           fragment.get('sb') === ''
         )) ||
-      [...params.keys()].some((key) => key !== 'code' && key !== 'type') ||
+      [...params.keys()].some(
+        (key) => key !== 'code' && key !== 'type' && key !== 'sb_flow_id',
+      ) ||
       params.getAll('code').length !== 1 ||
       (params.has('type') &&
         (params.getAll('type').length !== 1 || params.get('type') !== purpose))
