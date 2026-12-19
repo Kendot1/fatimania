@@ -50,8 +50,9 @@ function luminance(channels: number[]): number {
 }
 
 function contrast(color: Color, background: Color): number {
-  const visible = color.channels.map((channel, i) =>
-    channel * color.opacity + background.channels[i] * (1 - color.opacity),
+  const visible = color.channels.map(
+    (channel, i) =>
+      channel * color.opacity + background.channels[i] * (1 - color.opacity),
   )
   const a = luminance(visible)
   const b = luminance(background.channels)

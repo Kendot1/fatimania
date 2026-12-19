@@ -5,8 +5,7 @@ import { expect, it } from 'vitest'
 
 const css = readFileSync(new URL('./src/styles.css', import.meta.url), 'utf8')
 const splitTracks =
-  /^\.auth-shell \{[^}]*grid-template-columns:\s*([^;]+);/m.exec(css)?.[1] ??
-  ''
+  /^\.auth-shell \{[^}]*grid-template-columns:\s*([^;]+);/m.exec(css)?.[1] ?? ''
 const stacked =
   /@media\s*\(max-width:\s*(\d+)px\)\s*\{\s*\.auth-shell\s*\{\s*grid-template-columns:\s*1fr\s*;/.exec(
     css,

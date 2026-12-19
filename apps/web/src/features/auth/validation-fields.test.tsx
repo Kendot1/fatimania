@@ -37,9 +37,9 @@ it('associates the Unicode password-length error with the registration password'
     'status',
     'Password must be at least 12 characters.',
   )
-  expect(screen.getByRole('status').classList.contains('auth-message-error')).toBe(
-    true,
-  )
+  expect(
+    screen.getByRole('status').classList.contains('auth-message-error'),
+  ).toBe(true)
   expect(password.getAttribute('aria-describedby')?.split(' ')).toContain(
     'password-help',
   )
@@ -51,9 +51,9 @@ it('associates the Unicode password-length error with the registration password'
   expect((await screen.findByRole('status')).textContent).toContain(
     'If registration can proceed, a confirmation message may be sent.',
   )
-  expect(screen.getByRole('status').classList.contains('auth-message-error')).toBe(
-    false,
-  )
+  expect(
+    screen.getByRole('status').classList.contains('auth-message-error'),
+  ).toBe(false)
   expect(signUp).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ password: unicodePassword + 'x' }),
   )

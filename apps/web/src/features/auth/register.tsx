@@ -87,7 +87,9 @@ export function Register({ client }: { client: SupabaseClient }) {
         {message && (
           <p
             className={
-              invalidPassword ? 'auth-message auth-message-error' : 'auth-message'
+              invalidPassword
+                ? 'auth-message auth-message-error'
+                : 'auth-message'
             }
             id={invalidPassword ? 'password-error' : undefined}
             role="status"
