@@ -1,5 +1,11 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import { AuthLayout } from '../auth/auth-layout'
 
 type AccountInfo = { email: string; emailConfirmed: boolean }
@@ -58,6 +64,13 @@ export function Account({
   const [confirmed, setConfirmed] = useState(false)
   const [deleteState, setDeleteState] = useState<ResultState>('idle')
   const deletionLocked = useRef(false)
+  const accountVisible = useRef(false)
+  useLayoutEffect(() => {
+    accountVisible.current = true
+    return () => {
+      accountVisible.current = false
+    }
+  }, [])
   const deletionBlocked = deleteState !== 'idle' && deleteState !== 'failed'
   const account =
     accountResult?.token === session.access_token ? accountResult.account : null
@@ -107,6 +120,8 @@ export function Account({
     } catch {
       outcome = 'unknown'
     }
+    // A result from a prior account must not update or sign out the new one.
+    if (!accountVisible.current) return
     if (outcome === 'failed') deletionLocked.current = false
     setDeleteState(outcome)
     setDeletePassword('')
@@ -173,6 +188,12 @@ export function Account({
               {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
             </button>
           </form>
+          {deleteState === 'accepted' && (
+            <p className="auth-message" role="status">
+              Account deletion confirmed. Refresh this page if it does not
+              return to sign-in.
+            </p>
+          )}
           {deleteState === 'unknown' && (
             <p className="auth-message" role="alert">
               We couldn’t confirm the deletion result. Do not retry yet; sign in

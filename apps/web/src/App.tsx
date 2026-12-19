@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import {
   BrowserRouter,
@@ -59,6 +59,36 @@ const emailClients = configured
 function ProtectedAccount() {
   const auth = useAuth()
   const navigate = useNavigate()
+  const displayedOwner = useRef<string | null>(null)
+  const ownerId = auth.session?.user.id ?? null
+  useLayoutEffect(() => {
+    displayedOwner.current = ownerId
+    return () => {
+      displayedOwner.current = null
+    }
+  }, [ownerId])
+
+  async function finishDeletion(deletedOwner: string) {
+    try {
+      // The SDK may already have switched accounts even if React hasn't rendered
+      // the new session yet. This is a local guard, not an atomic SDK operation.
+      const { data, error } = await auth.client.auth.getSession()
+      if (
+        error ||
+        data.session?.user.id !== deletedOwner ||
+        displayedOwner.current !== deletedOwner
+      )
+        return
+      const { error: signOutError } = await auth.client.auth.signOut({
+        scope: 'local',
+      })
+      if (!signOutError && displayedOwner.current === deletedOwner)
+        navigate('/sign-in', { replace: true })
+    } catch {
+      // Do not affect another session when the current owner can't be confirmed.
+    }
+  }
+
   if (auth.status === 'initializing')
     return (
       <main role="status" className="auth-shell">
@@ -67,14 +97,13 @@ function ProtectedAccount() {
     )
   if (auth.status === 'unauthenticated' || !auth.session)
     return <Navigate to="/sign-in" replace />
+  const { session } = auth
   return (
     <>
       <Account
-        session={auth.session}
-        onDeleted={() => {
-          void auth.client.auth.signOut({ scope: 'local' })
-          navigate('/sign-in', { replace: true })
-        }}
+        key={session.user.id}
+        session={session}
+        onDeleted={() => void finishDeletion(session.user.id)}
       />
       <div className="account-signout">
         <SignOut
