@@ -1,0 +1,28 @@
+# Native PostgreSQL fixture for Feature 003
+
+**Status: QA-only; no native acceptance result recorded.** This is a disposable PostgreSQL primitive check of the draft Feature 003 contract, not production schema, a project migration, an app route, real Auth or a hosted acceptance result. It makes no changes to Feature 003 review gates.
+
+## Exact QA scope
+
+- The dedicated `qa/feature-003-native-postgres-999f59f` candidate branches directly from PR #4's exact docs-only `f80f8585c7193bc12c25017ef61758e9680e097c`, whose main reference is `999f59f60eeac490b0a4a62fd059154a242bcd33`. Add only the workflow and these four files. Do not open a PR for this QA run, merge, deploy or apply this schema to any standing database.
+- Only a push to that exact branch in this repository can launch the job. The workflow verifies the single expected parent and exact five add-only paths, plus the byte pins of the four supporting files, before executing fixture code. Unchanged stock quality checks trigger on PR or a push to main; unchanged Chromium Auth checks trigger on PR only. No existing workflow is edited, and there is no deployment job, environment, notification or package installation. Separate repository integrations are not asserted by this workflow.
+- GitHub's amd64 Ubuntu 24.04 image family is used; its image label can roll. The [published x64 software inventory](https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md) lists PostgreSQL 16.16, and the [image's install recipe](https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/scripts/build/install-postgresql.sh) uses PGDG. The [official PGDG package listing](https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-16/) publishes both corresponding amd64 packages. This run requires installed `postgresql-16` and `postgresql-client-16` at **16.16-1.pgdg24.04+1**, the trusted root-owned native paths and matching file inventory, and each program's exact upstream **16.16** version. Missing or changed software stops the job before initializing a database; never install a different or unreviewed version just to get a pass. The package inventory is an installed-byte consistency check, not a new signature verification or image pin.
+- Checkout uses the pinned official action and its normal read-only repository access with credentials not persisted. Fixture execution inherits a small clean environment and no app, student, provider, repository secret or database URL. The same process enables a native filter that denies non-Unix socket creation and verifies it was inherited. No hosted provider/mail/browser requests, dependency downloads, external data access, system service starts, container work, sudo, root execution or external database connections.
+
+## Isolation and evidence
+
+The non-root fixture process creates one new 0700 temporary root and private Unix socket. It initializes one empty native database with a local-only authentication file, no TCP listener, known fixture marker and local synthetic roles. The bootstrap database role is a superuser only **inside that isolated test cluster**, not an operating-system administrator. The runner verifies the exact database identity, socket mode, location and empty schema before applying `schema.sql`. No existing PostgreSQL socket, service, schema, account or credential can be selected. It keeps PostgreSQL as its own supervised child, signals only that child with bounded shutdown and deletes only its own fixture directory after verifying marker/socket cleanup. An interrupted or unverified run has no PASS receipt; a lost host cannot be reported as graceful fixture cleanup.
+
+| Case | Required native primitive evidence |
+| --- | --- |
+| DB01–02 | Default-off discovery, scoped independent role reads, denied private grants, exact persistent projection, and pending-only synthetic marker not authoritative. |
+| DB03–05 | Durable mailbox/attestation witness changes and clock-based expiry then renewal without intervening app reads; unknown authority fail-closed with independently live owner access retained. |
+| DB06 | Actual data policy denies a revoked **fixture** binding while its test expiry is still in the future; separate live fixture binding unaffected. |
+| DB07–09 | Three real PostgreSQL two-connection lock waits, one committed generation, an already-off write fences a delayed enable, and a rollback leaves no partial approval. |
+| DB10 | Fixture-only disablement leaves the projection off and the owner-only draft data intact. |
+
+A valid run requires exit zero and the final receipt **10 cases passed, 3 independent lock waits, Unix socket only, cleanup verified and real_auth_or_t003=false**. Only safe role/case labels and fixture evidence are reported. No credentials, provider references, real records or data snapshots are exported. A failed package or kernel precondition is BLOCKED, not a product failure or pass. A native policy failure must be investigated on the unchanged case rather than deleting it.
+
+## What this cannot prove
+
+The fixture uses synthetic session and authority witness rows; even a green run does **not** prove actual Supabase login, session/JWT revocation, hosted recovery, PostgREST role/scope parity, reliable provider effective/pending mailbox changes, real eligibility event continuity, production schema, user-scoped app wiring, the Feature 003 browser flows, T001/T002/T003/T004 acceptance, or real rollout readiness. Keep real data, eligibility/discovery surfaces and user testing out. This work does not repeat the previously completed real Auth deletion. No promotion from this QA branch is part of the check.

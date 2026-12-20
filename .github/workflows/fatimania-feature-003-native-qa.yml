@@ -1,0 +1,56 @@
+name: Feature 003 native Postgres QA only
+
+on:
+  push:
+    branches: [qa/feature-003-native-postgres-999f59f]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fatimania-feature-003-native-postgres-qa
+  cancel-in-progress: false
+
+jobs:
+  native-db:
+    if: ${{ github.event_name == 'push' && github.event.deleted == false && github.repository_id == '1491510293' && github.ref == 'refs/heads/qa/feature-003-native-postgres-999f59f' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the exact QA commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Verify pinned source and run Unix-socket-only fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_parent=f80f8585c7193bc12c25017ef61758e9680e097c
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+          [[ "$(/usr/bin/id -u)" != 0 ]]
+          [[ "$GITHUB_REPOSITORY" == Kendot1/fatimania && "$GITHUB_EVENT_NAME" == push ]]
+          [[ "$GITHUB_REF" == refs/heads/qa/feature-003-native-postgres-999f59f ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" && "$(git show -s --format=%P HEAD)" == "$expected_parent" ]]
+          [[ -z "$(git status --porcelain --untracked-files=all)" ]]
+          expected_paths="$(cat <<'QA_PATHS'
+          A .github/workflows/fatimania-feature-003-native-qa.yml
+          A specs/003-student-eligibility-profiles/fixtures/native-postgres/README.md
+          A specs/003-student-eligibility-profiles/fixtures/native-postgres/run_ci.py
+          A specs/003-student-eligibility-profiles/fixtures/native-postgres/run_fixture.py
+          A specs/003-student-eligibility-profiles/fixtures/native-postgres/schema.sql
+          QA_PATHS
+          )"
+          actual_paths="$(git diff --no-ext-diff --no-textconv --no-renames --name-status "$expected_parent" HEAD -- | /usr/bin/tr '\t' ' ')"
+          [[ "$actual_paths" == "$expected_paths" ]]
+          /usr/bin/sha256sum --strict --check <<'QA_SHA256'
+          adda647ea1e1d5650be3047875d10efea85dbe22b1d8efcaffeba128fe8764db  specs/003-student-eligibility-profiles/fixtures/native-postgres/README.md
+          f42a06bbe0fba18fe47bbfa382b67b2729776a381b143aa03f03c25cfd4819f8  specs/003-student-eligibility-profiles/fixtures/native-postgres/run_ci.py
+          0c1d8e8a46d2e804631df0d6ec21d5acd92b1dac9eff96ba56d1648b82383d89  specs/003-student-eligibility-profiles/fixtures/native-postgres/run_fixture.py
+          b81a25cd97fab39ecbf4e0c0aeec0410f73fffc24972309120af65a5d9252faf  specs/003-student-eligibility-profiles/fixtures/native-postgres/schema.sql
+          QA_SHA256
+          exec /usr/bin/env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC HOME=/nonexistent \
+            /usr/bin/python3 -I -B specs/003-student-eligibility-profiles/fixtures/native-postgres/run_ci.py
