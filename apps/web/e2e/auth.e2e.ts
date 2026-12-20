@@ -287,6 +287,7 @@ test('registration feedback, synthetic confirmation, then protected Account and 
   await page.setViewportSize(mobile)
   await page.goto('/account')
   await expect(page).toHaveURL(origin + '/sign-in')
+  await expect(page).toHaveTitle('Sign in | Fatimania')
   expect((await request.get('/api/v1/account')).status()).toBe(401)
   await page.getByRole('link', { name: 'Create account' }).click()
   await expect(
@@ -348,6 +349,7 @@ test('registration feedback, synthetic confirmation, then protected Account and 
       attemptedDelete++
   })
   await expect(page).toHaveURL(origin + '/account')
+  await expect(page).toHaveTitle('Your account | Fatimania')
   for (const viewport of [mobile, desktop]) {
     await page.setViewportSize(viewport)
     // Return to a fresh page on desktop: the skip link added a fragment on mobile.

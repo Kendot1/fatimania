@@ -90,7 +90,8 @@ export function SignIn({
   }
   return (
     <AuthLayout
-      title="Sign in to Fatimania"
+      title="Sign in"
+      heading="Sign in to Fatimania"
       description={
         accountDeleted
           ? 'You’re signed out. You can sign in with another account.'

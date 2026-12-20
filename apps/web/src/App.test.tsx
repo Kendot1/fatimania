@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import appShell from '../index.html?raw'
 
 let App: typeof import('./App').default
 
@@ -83,4 +84,42 @@ it('rejects unsolicited email-change fragment credentials without contacting Aut
   expect(window.location.pathname).toBe('/sign-in')
   expect(window.location.search + window.location.hash).toBe('')
   expect(request).not.toHaveBeenCalled()
+})
+
+it('identifies the app and the active account screen in the browser tab', async () => {
+  const fallback = new DOMParser().parseFromString(appShell, 'text/html').title
+  expect.soft(fallback).toBe('Fatimania')
+  const previousTitle = document.title
+  const previousUrl = window.location.href
+  const request = vi.fn(() => {
+    throw new Error('This navigation must not contact Auth')
+  })
+  vi.stubGlobal('fetch', request)
+  document.title = fallback
+  window.history.replaceState(null, '', '/sign-in')
+  const view = render(<App />)
+  try {
+    await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+    expect.soft(document.title).toBe('Sign in | Fatimania')
+
+    for (const [path, heading, tabTitle] of [
+      ['/register', 'Join your community', 'Create account | Fatimania'],
+      [
+        '/forgot-password',
+        'Recover your password',
+        'Recover your password | Fatimania',
+      ],
+    ]) {
+      window.history.replaceState(null, '', path)
+      fireEvent.popState(window)
+      await screen.findByRole('heading', { name: heading })
+      expect.soft(document.title).toBe(tabTitle)
+    }
+    expect(request).not.toHaveBeenCalled()
+  } finally {
+    view.unmount()
+    expect.soft(document.title).toBe(fallback)
+    document.title = previousTitle
+    window.history.replaceState(null, '', previousUrl)
+  }
 })
