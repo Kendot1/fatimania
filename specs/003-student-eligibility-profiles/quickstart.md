@@ -1,6 +1,6 @@
-# Feature 003 verification quickstart — planned, not run
+# Feature 003 verification quickstart — native DB primitive verified
 
-The checks below are future evidence, not instructions to provision or start a provider now. No accepted Auth base, owner review, environment approval, implementation, participant study or verification pass is inferred by this file. See [plan and gate matrix](plan.md), [tasks and M01–M13](tasks.md), [data model](data-model.md), [contract](contracts/profile-api.md) and [UX checks](ux.md).
+The standalone native PostgreSQL result below is observed. Integrated checks are still future evidence, not instructions to provision or start a provider now. No accepted Auth base, owner review, integrated environment approval, implementation, participant study or Feature 003 eligibility acceptance is inferred by this file. See [plan and gate matrix](plan.md), [tasks and M01–M13](tasks.md), [data model](data-model.md), [contract](contracts/profile-api.md) and [UX checks](ux.md).
 
 ## Gate order
 
@@ -8,6 +8,19 @@ The checks below are future evidence, not instructions to provision or start a p
 2. **T002 — DELEGATED DRAFT DECISIONS PREPARED; REVIEW/ANALYSIS NOT PASSED.** Review exact scope, API/data contracts and acceptance matrix. The candidate uses a two-campus fixture catalog, cap 20, no-draft verified-off without storage allocation, and strict denial of unknown or unauthorized publication. No live policy is activated.
 3. **T004/T003 — NOT RUN.** After 1 and 2, approve a new empty, disposable isolated local Auth/API/PostgreSQL instance, pinned versions, known listeners and teardown scope. Supply only reserved synthetic domains, fictional campuses and generated accounts. Do not reuse hosted projects, incumbent listeners, a LAN-exposed stack or real data. Test both live caller decisions and actual direct data roles. An unknown source or ambiguous outcome is BLOCKED/NO-GO, not permission to proceed.
 4. **T023/T024/T026 — NOT RUN.** After feasibility GO and the reviewed implementation slices, run clean migrations on a fresh disposable database, direct and Vite-proxied health, actual browser keyboard/failure checks at 320 and 1440 CSS px, service and Hono checks, applicable direct data policies, independent review, five Quality checks and any required exact-candidate CI. Repeat critical T003 cases on the integrated candidate, then verify fixture/process cleanup. Do not treat docs CI, browser mocks or authenticated admin fixture access as RLS proof. In the rendered checks, use existing tokens and shadcn/Base UI controls where appropriate; record actual CSS overflow/wrapping, keyboard/focus and reduced-motion behavior with loading, empty and failure states.
+
+## Observed native PostgreSQL primitive — PASS (not T003)
+
+[Dedicated QA run 50638341641, attempt 1](https://github.com/Kendot1/fatimania/actions/runs/50638341641/job/156252570435) ran the tree at `b7859eaf783793815e31b1784742821c5ff1ba1d` on the GitHub Ubuntu 24.04 image `20261129.29.1`, with the pinned native PostgreSQL 16.16 package. All ten DB01–DB10 cases passed. The JSON receipt records three independent PostgreSQL lock waits, Unix-only mode, verified fixture cleanup and `real_auth_or_t003: false`.
+
+| Cases | Observed native evidence |
+| --- | --- |
+| DB01–DB02 | Default-off projection, distinct owner RLS and restricted grants; exact persisted viewer projection; a pending-only fixture marker did not replace the effective fixture witness. |
+| DB03–DB05 | Durable fixture witness transitions, attestation lapse/regain, unavailable eligibility with known owner access, and natural database-clock invite expiry/renewal did not revive consent without a fresh approval. |
+| DB06 | Actual RLS denied a now-revoked synthetic binding before its fixture expiry; a separate live fixture binding remained usable. |
+| DB07–DB10 | Observed concurrent compare/advance, already-off opt-out fence, rollback, and independent disablement with owner data preserved. |
+
+These are actual database transactions under native, distinct fixture roles. The session and mailbox truths were injected fixture rows, not Supabase Auth, a provider-issued token, live Hono, or PostgREST. This cannot establish a provider-supported durable effective-mailbox witness, real pending/confirmed transition semantics, live session denial at both data and app boundaries, or Feature 002 acceptance. T001, T002, T004 and T003 remain as stated above. No new real data, participant activity or account deletion was involved.
 
 ## Synthetic proof groups
 
