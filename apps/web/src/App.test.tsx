@@ -78,10 +78,9 @@ it('rejects unsolicited email-change fragment credentials without contacting Aut
   )
   render(<App />)
   expect(
-    await screen.findByRole('heading', { name: 'Confirm email change' }),
+    await screen.findByRole('heading', { name: 'Sign in to Fatimania' }),
   ).toBeTruthy()
-  expect(await screen.findByRole('alert')).toBeTruthy()
-  expect(window.location.pathname).toBe('/auth/email-change')
+  expect(window.location.pathname).toBe('/sign-in')
   expect(window.location.search + window.location.hash).toBe('')
   expect(request).not.toHaveBeenCalled()
 })

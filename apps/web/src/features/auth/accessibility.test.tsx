@@ -33,7 +33,7 @@ it('supports keyboard form submission with labeled sign-in fields and pending fe
   expect(
     (
       (await screen.findByRole('button', {
-        name: 'Please wait…',
+        name: 'Signing in…',
       })) as HTMLButtonElement
     ).disabled,
   ).toBe(true)

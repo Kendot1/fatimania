@@ -1,5 +1,5 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
-import { createClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   BrowserRouter,
   Navigate,
@@ -38,23 +38,17 @@ const ResetPassword = lazy(() =>
     default: module.ResetPassword,
   })),
 )
-const EmailChangeCallback = lazy(() =>
-  import('./features/auth/email-change').then((module) => ({
-    default: module.EmailChangeCallback,
-  })),
-)
 
 const authConfig = {
   url: import.meta.env.VITE_SUPABASE_URL,
   key: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
 }
-const configured = isSafeBrowserAuthConfig(authConfig.url, authConfig.key)
-const client = configured
-  ? createAuthClient(authConfig.url, authConfig.key)
-  : createClient('http://127.0.0.1:54321', 'unconfigured-public-key')
-const emailClients = configured
-  ? createEmailLinkClients(authConfig.url, authConfig.key)
-  : { signup: client, recovery: client }
+const authClients = isSafeBrowserAuthConfig(authConfig.url, authConfig.key)
+  ? {
+      client: createAuthClient(authConfig.url, authConfig.key),
+      emailClients: createEmailLinkClients(authConfig.url, authConfig.key),
+    }
+  : null
 
 function ProtectedAccount() {
   const auth = useAuth()
@@ -113,7 +107,7 @@ function ProtectedAccount() {
   )
 }
 
-function SignInPage() {
+function SignInPage({ signupClient }: { signupClient: SupabaseClient }) {
   const auth = useAuth()
   const navigate = useNavigate()
   if (auth.status === 'initializing')
@@ -134,7 +128,7 @@ function SignInPage() {
   return (
     <SignIn
       client={auth.client}
-      signupClient={emailClients.signup}
+      signupClient={signupClient}
       onSignedIn={() =>
         navigate(
           safeRedirect(new URLSearchParams(window.location.search).get('next')),
@@ -145,7 +139,11 @@ function SignInPage() {
   )
 }
 
-function RoutesView() {
+function RoutesView({
+  emailClients,
+}: {
+  emailClients: ReturnType<typeof createEmailLinkClients>
+}) {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/sign-in" replace />} />
@@ -153,7 +151,10 @@ function RoutesView() {
         path="/register"
         element={<Register client={emailClients.signup} />}
       />
-      <Route path="/sign-in" element={<SignInPage />} />
+      <Route
+        path="/sign-in"
+        element={<SignInPage signupClient={emailClients.signup} />}
+      />
       <Route
         path="/auth/confirm"
         element={<ConfirmEmail client={emailClients.signup} />}
@@ -166,10 +167,6 @@ function RoutesView() {
         path="/reset-password"
         element={<ResetPassword client={emailClients.recovery} />}
       />
-      <Route
-        path="/auth/email-change"
-        element={<EmailChangeCallback client={emailClients.signup} />}
-      />
       <Route path="/account" element={<ProtectedAccount />} />
       <Route path="*" element={<Navigate to="/sign-in" replace />} />
     </Routes>
@@ -177,7 +174,7 @@ function RoutesView() {
 }
 
 function App() {
-  if (!configured)
+  if (!authClients)
     return (
       <main className="auth-shell auth-config-error">
         <section className="auth-panel" aria-labelledby="config-title">
@@ -193,7 +190,7 @@ function App() {
     )
   return (
     <BrowserRouter>
-      <AuthProvider client={client}>
+      <AuthProvider client={authClients.client}>
         <Suspense
           fallback={
             <main className="auth-shell" role="status">
@@ -201,7 +198,7 @@ function App() {
             </main>
           }
         >
-          <RoutesView />
+          <RoutesView emailClients={authClients.emailClients} />
         </Suspense>
       </AuthProvider>
     </BrowserRouter>
