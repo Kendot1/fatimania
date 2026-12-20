@@ -9,7 +9,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Session } from '@supabase/supabase-js'
 import { Account } from './account'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 const session = { access_token: 'synthetic-access-token' } as Session
 
 it('announces loading then exposes account details and labeled deletion confirmation', async () => {
@@ -29,6 +32,7 @@ it('announces loading then exposes account details and labeled deletion confirma
     ok: true,
     json: async () => ({ email: 'reader@example.test', emailConfirmed: true }),
   } as Response)
+  await screen.findByText('Email confirmation: Confirmed')
   expect(
     (await screen.findByRole('region', { name: 'Account details' }))
       .textContent,
@@ -43,7 +47,6 @@ it('announces loading then exposes account details and labeled deletion confirma
   expect(button.disabled).toBe(true)
   fireEvent.click(confirm)
   expect(button.disabled).toBe(false)
-  vi.unstubAllGlobals()
 })
 
 it('surfaces account-load failure and deletion failure as alerts', async () => {
@@ -68,7 +71,6 @@ it('surfaces account-load failure and deletion failure as alerts', async () => {
     ),
   )
   expect(onDeleted).not.toHaveBeenCalled()
-  vi.unstubAllGlobals()
 })
 
 it('reports uncertain deletion without implying success and confirms success only after 204', async () => {
@@ -95,5 +97,45 @@ it('reports uncertain deletion without implying success and confirms success onl
     'couldn’t confirm the deletion result',
   )
   expect(onDeleted).not.toHaveBeenCalled()
-  vi.unstubAllGlobals()
+})
+
+it('lets the member retry account details in place and keeps focus in that section', async () => {
+  let finishRetry!: (result: Response) => void
+  const retryResult = new Promise<Response>((resolve) => {
+    finishRetry = resolve
+  })
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockReturnValueOnce(retryResult)
+  vi.stubGlobal('fetch', fetchMock)
+  const onDeleted = vi.fn()
+  render(<Account session={session} onDeleted={onDeleted} />)
+
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'couldn’t load your account',
+  )
+  const retry = screen.getByRole('button', { name: 'Retry account details' })
+  retry.focus()
+  fireEvent.click(retry)
+  const heading = screen.getByRole('heading', { name: 'Account details' })
+  expect(document.activeElement).toBe(heading)
+  expect(screen.getByRole('status').textContent).toContain('Loading account')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: 'Retry account details' }),
+  ).toBeNull()
+  expect(
+    fetchMock.mock.calls.map(([path, request]) => [path, request.method]),
+  ).toEqual([
+    ['/api/v1/account', 'GET'],
+    ['/api/v1/account', 'GET'],
+  ])
+
+  finishRetry(
+    Response.json({ email: 'reader@example.test', emailConfirmed: true }),
+  )
+  expect(await screen.findByText('Email: reader@example.test')).toBeTruthy()
+  expect(document.activeElement).toBe(heading)
+  expect(onDeleted).not.toHaveBeenCalled()
 })

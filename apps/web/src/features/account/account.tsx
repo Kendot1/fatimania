@@ -63,6 +63,8 @@ export function Account({
     account: AccountInfo | null
     error: boolean
   } | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const detailsHeading = useRef<HTMLHeadingElement>(null)
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [deleteState, setDeleteState] = useState<ResultState>('idle')
@@ -104,7 +106,14 @@ export function Account({
     return () => {
       active = false
     }
-  }, [session])
+  }, [session, loadAttempt])
+
+  function retryAccountDetails() {
+    // Keep keyboard focus in the details section when the retry button goes away.
+    detailsHeading.current?.focus()
+    setAccountResult(null)
+    setLoadAttempt((attempt) => attempt + 1)
+  }
 
   async function deleteAccount(event: FormEvent) {
     event.preventDefault()
@@ -137,26 +146,39 @@ export function Account({
       description="Review your account details and manage account access."
     >
       <div className="account-page">
-        {loading && (
-          <p className="auth-message" role="status">
-            Loading account…
-          </p>
-        )}
-        {loadError && (
-          <p className="auth-message" role="alert">
-            We couldn’t load your account. Please try again later.
-          </p>
-        )}
-        {account && (
-          <section className="account-section" aria-label="Account details">
-            <h2>Account details</h2>
-            <p className="account-email">Email: {account.email}</p>
-            <p>
-              Email confirmation:{' '}
-              {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
-            </p>
-          </section>
-        )}
+        <section className="account-section" aria-labelledby="account-details">
+          <h2 id="account-details" ref={detailsHeading} tabIndex={-1}>
+            Account details
+          </h2>
+          {loading && (
+            <div className="auth-message" role="status">
+              Loading account…
+            </div>
+          )}
+          {loadError && (
+            <>
+              <div className="auth-message" role="alert">
+                We couldn’t load your account details.
+              </div>
+              <button
+                className="auth-button auth-button-secondary"
+                type="button"
+                onClick={retryAccountDetails}
+              >
+                Retry account details
+              </button>
+            </>
+          )}
+          {account && (
+            <>
+              <p className="account-email">Email: {account.email}</p>
+              <p>
+                Email confirmation:{' '}
+                {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
+              </p>
+            </>
+          )}
+        </section>
         {sessionActions}
         <section className="account-section">
           <h2>Delete account</h2>
