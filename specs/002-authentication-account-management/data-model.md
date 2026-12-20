@@ -1,6 +1,6 @@
 # Data Model: Authentication and Account Management
 
-Status: proposed; no schema migration or identity-store duplication is approved by this document.
+Status: proposed; no schema migration or identity-store duplication is approved by this document. The [Auth Core milestone](spec.md#owner-approved-internal-auth-core-milestone) retains this model's recovery and deletion outcomes; the signed-in settings password/email-change portions describe required follow-up, not active capabilities.
 
 ## Provider-owned identity and sessions
 

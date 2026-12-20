@@ -66,6 +66,14 @@ Record each check as PASS, FAIL, BLOCKED or NOT RUN with the tested hosted devel
 
 **Decision gate:** Distinguish provider-only behavior, representative local Hono/data-boundary verification, and final application-boundary verification. Representative results never substitute for final implementation tests. Record a go/no-go for each area against the approved requirements, with evidence and any limitations. GO requires sufficient passing local evidence for its mandatory behaviors and a reviewed, proportionate path to enforce all relevant application and data boundaries. A failed, blocked or untested mandatory behavior is NO-GO for the affected implementation and acceptance; report the limitation and feasible alternatives to the owner without weakening requirements. Independent work may proceed only if it does not depend on the failed gate or expose the affected capability. Repeat targeted acceptance tests against the actual implementation; a feasibility result alone is not final acceptance. If local test scaffolding cannot represent a necessary boundary, mark that boundary blocked rather than infer success.
 
+### Internal Auth Core acceptance
+
+The [owner-approved milestone](spec.md#owner-approved-internal-auth-core-milestone) defers only the signed-in settings password and email changes. The password-change portions of FR-008, FR-014 and SC-007 and the email-change portions of FR-008, FR-015, SC-007 and SC-008 remain open for the [full-feature follow-up](tasks.md#owner-approved-auth-core-scope-and-follow-up). Keep both controls and mutation endpoints unavailable, and keep the email-change callback inactive; the earlier NO-GO and unverified results are not changed by the deferral.
+
+Before the internal merge, finish exact-candidate evidence for the remaining hosted development provider, Hono and applicable direct-data authorization paths, including sign-out and password recovery with prior-session denial, and actual app-initiated hard deletion. Keep trusted current-password verification, explicit confirmation, safe unknown-outcome handling, and prior-access denial mandatory for deletion. Finish the 320/1440 CSS px keyboard and accessibility matrix and owner visual review for exposed flows, plus final security/history review, convergence and current-head CI. Synthetic browser and unit checks supplement hosted evidence; they do not replace it.
+
+The five-participant usability study remains deferred until the complete website is ready for pre-pilot testing, before real-user access. An internal merge is not deployment, full Feature 002 acceptance, or automatic approval of a dependent feature.
+
 ## Proposed design and sequence
 
 1. The owner approved the task list and authorized the initial local security feasibility phase. Record and report its mandatory go/no-go decisions before dependent production implementation.
