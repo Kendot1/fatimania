@@ -1,0 +1,217 @@
+import type { Session } from '@supabase/supabase-js'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import { AuthLayout } from '../auth/auth-layout'
+
+type AccountInfo = { email: string; emailConfirmed: boolean }
+type ResultState = 'idle' | 'pending' | 'accepted' | 'unknown' | 'failed'
+
+async function accountRequest(
+  session: Session,
+  method: 'GET' | 'DELETE',
+  body?: object,
+) {
+  return fetch('/api/v1/account', {
+    method,
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+}
+
+async function deletionFailure(
+  response: Response,
+): Promise<'failed' | 'unknown'> {
+  if ([400, 401, 429].includes(response.status)) return 'failed'
+  if (response.status === 503) {
+    // Our API uses 503 for both definitive refusals and uncertain outcomes.
+    // Never encourage a retry for unexpected or unreadable responses.
+    const body: unknown = await response.json().catch(() => null)
+    if (
+      body &&
+      typeof body === 'object' &&
+      'error' in body &&
+      (body.error === 'Authentication unavailable' ||
+        body.error === 'Account operation unavailable' ||
+        body.error === 'Account operation failed')
+    ) {
+      return 'failed'
+    }
+  }
+  return 'unknown'
+}
+
+export function Account({
+  session,
+  onDeleted,
+  sessionActions,
+}: {
+  session: Session
+  onDeleted: () => void
+  sessionActions?: ReactNode
+}) {
+  const [accountResult, setAccountResult] = useState<{
+    token: string
+    account: AccountInfo | null
+    error: boolean
+  } | null>(null)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [deleteState, setDeleteState] = useState<ResultState>('idle')
+  const deletionLocked = useRef(false)
+  const accountVisible = useRef(false)
+  useLayoutEffect(() => {
+    accountVisible.current = true
+    return () => {
+      accountVisible.current = false
+    }
+  }, [])
+  const deletionBlocked = deleteState !== 'idle' && deleteState !== 'failed'
+  const account =
+    accountResult?.token === session.access_token ? accountResult.account : null
+  const loadError =
+    accountResult?.token === session.access_token && accountResult.error
+  const loading = accountResult?.token !== session.access_token
+  useEffect(() => {
+    let active = true
+    void accountRequest(session, 'GET')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('load')
+        const value = (await response.json()) as AccountInfo
+        if (active)
+          setAccountResult({
+            token: session.access_token,
+            account: value,
+            error: false,
+          })
+      })
+      .catch(() => {
+        if (active)
+          setAccountResult({
+            token: session.access_token,
+            account: null,
+            error: true,
+          })
+      })
+    return () => {
+      active = false
+    }
+  }, [session])
+
+  async function deleteAccount(event: FormEvent) {
+    event.preventDefault()
+    if (deletionLocked.current || !confirmed || !deletePassword) return
+    // Lock synchronously: duplicate submit events can arrive before a render.
+    deletionLocked.current = true
+    setDeleteState('pending')
+    let outcome: 'accepted' | 'failed' | 'unknown'
+    try {
+      const response = await accountRequest(session, 'DELETE', {
+        currentPassword: deletePassword,
+        confirmDeletion: confirmed,
+      })
+      outcome =
+        response.status === 204 ? 'accepted' : await deletionFailure(response)
+    } catch {
+      outcome = 'unknown'
+    }
+    // A result from a prior account must not update or sign out the new one.
+    if (!accountVisible.current) return
+    if (outcome === 'failed') deletionLocked.current = false
+    setDeleteState(outcome)
+    setDeletePassword('')
+    if (outcome === 'accepted') onDeleted()
+  }
+
+  return (
+    <AuthLayout
+      title="Your account"
+      description="Review your account details and manage account access."
+    >
+      <div className="account-page">
+        {loading && (
+          <p className="auth-message" role="status">
+            Loading account…
+          </p>
+        )}
+        {loadError && (
+          <p className="auth-message" role="alert">
+            We couldn’t load your account. Please try again later.
+          </p>
+        )}
+        {account && (
+          <section className="account-section" aria-label="Account details">
+            <h2>Account details</h2>
+            <p className="account-email">Email: {account.email}</p>
+            <p>
+              Email confirmation:{' '}
+              {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
+            </p>
+          </section>
+        )}
+        {sessionActions}
+        <section className="account-section">
+          <h2>Delete account</h2>
+          <p>
+            This permanently deletes your account. You may need to sign in again
+            afterward.
+          </p>
+          <form className="grid gap-3" onSubmit={deleteAccount}>
+            <label className="account-field">
+              Current password
+              <input
+                type="password"
+                name="currentPassword"
+                required
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+              />
+            </label>
+            <label className="account-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              I understand this permanently deletes my account.
+            </label>
+            <button
+              className="auth-button"
+              type="submit"
+              disabled={!confirmed || deletionBlocked}
+            >
+              {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
+            </button>
+          </form>
+          {deleteState === 'accepted' && (
+            <p className="auth-message" role="status">
+              Account deletion confirmed. Refresh this page if it does not
+              return to sign-in.
+            </p>
+          )}
+          {deleteState === 'unknown' && (
+            <p className="auth-message" role="alert">
+              We couldn’t confirm the deletion result. Do not retry yet; sign in
+              or contact support to check your account.
+            </p>
+          )}
+          {deleteState === 'failed' && (
+            <p className="auth-message" role="alert">
+              We couldn’t process the deletion. Check your details and try again
+              later.
+            </p>
+          )}
+        </section>
+      </div>
+    </AuthLayout>
+  )
+}
