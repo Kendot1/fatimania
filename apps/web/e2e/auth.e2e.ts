@@ -347,6 +347,64 @@ test('registration feedback, synthetic confirmation, then protected Account and 
   })
 })
 
+for (const viewport of [mobile, desktop]) {
+  test(
+    'keyboard retry recovers Account details after a failed read at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page }) => {
+      await page.setViewportSize(viewport)
+      const methods: string[] = []
+      let failReads = true
+      await page.route(origin + '/api/v1/account', async (route) => {
+        const method = route.request().method()
+        methods.push(method)
+        if (method !== 'GET') return route.abort('blockedbyclient')
+        if (failReads) {
+          return route.fulfill({
+            status: 503,
+            json: { error: 'Authentication unavailable' },
+          })
+        }
+        return route.fallback()
+      })
+
+      await page.goto('/sign-in')
+      await signIn(page, recoveryAddress, initialPassword)
+      await expect(page).toHaveURL(origin + '/account')
+      const main = page.getByRole('main')
+      await expect(main.getByRole('alert')).toContainText(
+        'couldn’t load your account',
+      )
+      const retry = main.getByRole('button', { name: 'Retry account details' })
+      await expect(retry).toBeVisible()
+      await expectNoOverflow(page)
+
+      await page.getByRole('link', { name: 'Skip to main content' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(main).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(retry, main)
+      // StrictMode can run the initial read twice; the retry itself must add only one.
+      const initialReads = methods.length
+      expect(initialReads).toBeGreaterThan(0)
+      failReads = false
+      await page.keyboard.press('Enter')
+
+      const details = main.getByRole('region', { name: 'Account details' })
+      await expect(
+        details.getByText('Email: ' + recoveryAddress, { exact: true }),
+      ).toBeVisible()
+      await expect(
+        details.getByRole('heading', { name: 'Account details' }),
+      ).toBeFocused()
+      await expect(main.getByRole('alert')).toHaveCount(0)
+      await expectNoOverflow(page)
+      expect(methods).toEqual(Array(initialReads + 1).fill('GET'))
+    },
+  )
+}
+
 test('ordinary recovery changes only the synthetic account password', async ({
   page,
   request,
