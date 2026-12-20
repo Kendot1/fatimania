@@ -1,0 +1,151 @@
+{
+  "schema": "fatimania-t004-docker-source-refs-v1",
+  "status": "Published pin metadata and source inspected; no image bytes or packages downloaded or executed.",
+  "projectHead": "3b84583dcd1457cd7f035c9e1d4561b73a4a53b6",
+  "pnpmLock": "cf299a2329eb52015af8f1ee200c7a41bad7be17",
+  "runner": {
+    "kind": "fresh standard GitHub-hosted ubuntu-24.04 Linux x64 VM",
+    "imagesReadmeGitBlob": "d8d8a04be2bed68f5856f7dcf4fe59bdb8a174bb",
+    "reportedDocker": "28.0.4",
+    "policy": "local runner daemon only, explicit side-effect authorization required; no Windows, remote context, or privileged runtime"
+  },
+  "sharesDebianBaseLayer": "sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200",
+  "images": {
+    "finalRuntimeBase": {
+      "repo": "docker.io/library/node",
+      "label": "24.24.0-bookworm-slim",
+      "platform": "linux/amd64",
+      "manifest": "sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0",
+      "config": "sha256:98f9bb5782a822b7a796239bc6f7d3d649566e92eaa07bdd0ba0abbd7539b634",
+      "index": "sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
+      "dockerOfficialRepoInfoBlob": "d89842c3e2a3022ff113d5457be4e7c9b7bfe331",
+      "link": "https://hub.docker.com/layers/library/node/24.24.0-bookworm-slim/images/sha256-1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0"
+    },
+    "controlToolOnlyDonor": {
+      "repo": "docker.io/library/postgres",
+      "label": "17.12-bookworm",
+      "platform": "linux/amd64",
+      "manifest": "sha256:c971265bf9c7e0a53d124a8d1d08ec8ced4d51476eba8ae119301a925f8b83f5",
+      "config": "sha256:41bd62b1c39c6fc5d2d7d29f684f5a0039f7ffecd215e31a92a807494c201b09",
+      "index": "sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8",
+      "dockerOfficialRepoInfoBlob": "12a1008e57c1d0a2a84dc713b399e7421590b386",
+      "packagingCommit": "5f4fd2610c1a678ef1bc7ec2962e39f32d895387",
+      "aptPackage": "postgresql-17=17.12-1.pgdg12+1",
+      "sourcePath": "/usr/lib/postgresql/17/bin/pg_controldata",
+      "outputPath": "/opt/t004/bin/pg_controldata",
+      "expectedMajorMinor": "17.12",
+      "expectedControlVersion": 1700,
+      "expectedCatalogVersion": 202406281,
+      "link": "https://hub.docker.com/layers/library/postgres/17.12-bookworm/images/sha256-c971265bf9c7e0a53d124a8d1d08ec8ced4d51476eba8ae119301a925f8b83f5"
+    }
+  },
+  "archiveReleaseTagSources": {
+    "database": {
+      "tag": "postgres-17.12.0.006-r0",
+      "commit": "f4ca74249e3e245da9f4f415df1b41722b87043d"
+    },
+    "rest": {
+      "tag": "postgrest-v16.7-r0",
+      "commit": "39ad90159a398d85d49144a324a40ec433f517da"
+    },
+    "auth": {
+      "tag": "auth-v2.199.0-r0",
+      "commit": "647404d13fa4e2ac0d89c0f8f83a103f4e6c5279"
+    },
+    "mail": {
+      "tag": "mailpit-v1.31.3-r0",
+      "commit": "de41afa0beaa5733bfc40739433ebb48ca433b37"
+    }
+  },
+  "archiveBytes": 114338978,
+  "archiveAssets": [
+    {
+      "service": "database",
+      "kind": "archive",
+      "path": "releases/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.tar.zst",
+      "releaseTag": "postgres-17.12.0.006-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/postgres-17.12.0.006-r0",
+      "assetId": 814551263,
+      "size": 89689414,
+      "sha256": "1ecf4bff9f15927617af18ef27d7e407c3200efa5d1686614961b29d7babfd8c",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.tar.zst"
+    },
+    {
+      "service": "database",
+      "kind": "manifest",
+      "path": "releases/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.manifest.json",
+      "releaseTag": "postgres-17.12.0.006-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/postgres-17.12.0.006-r0",
+      "assetId": 814551236,
+      "size": 2127,
+      "sha256": "cd4445ed410f0659212d061642c5a8399eb8e0bbf134e4f91ff3290d0178cd37",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.manifest.json"
+    },
+    {
+      "service": "rest",
+      "kind": "archive",
+      "path": "releases/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.tar.zst",
+      "releaseTag": "postgrest-v16.7-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/postgrest-v16.7-r0",
+      "assetId": 835071529,
+      "size": 4856312,
+      "sha256": "1609db2701672fc28fcc392d716650ec9d6ed443afc9a44bb0b623ac2b1730a7",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.tar.zst"
+    },
+    {
+      "service": "rest",
+      "kind": "manifest",
+      "path": "releases/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.manifest.json",
+      "releaseTag": "postgrest-v16.7-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/postgrest-v16.7-r0",
+      "assetId": 835071497,
+      "size": 1751,
+      "sha256": "7f2aad3f4bea9548124fae30383c9407609c1dc7a0f23ffeaebd63359e2d08d0",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.manifest.json"
+    },
+    {
+      "service": "auth",
+      "kind": "archive",
+      "path": "releases/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.tar.zst",
+      "releaseTag": "auth-v2.199.0-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/auth-v2.199.0-r0",
+      "assetId": 793026193,
+      "size": 11018011,
+      "sha256": "c16c386280fd3d154383265a14573b623c16a1b1727d5370bb216ca26365642e",
+      "url": "https://github.com/supabase/slim-services/releases/download/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.tar.zst"
+    },
+    {
+      "service": "auth",
+      "kind": "manifest",
+      "path": "releases/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.manifest.json",
+      "releaseTag": "auth-v2.199.0-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/auth-v2.199.0-r0",
+      "assetId": 793026168,
+      "size": 2214,
+      "sha256": "9a1e39caa864f5a5f3939e5e71fa57c2f3ecc9a78bfa5e9639cdc3fef2ad98ca",
+      "url": "https://github.com/supabase/slim-services/releases/download/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.manifest.json"
+    },
+    {
+      "service": "mail",
+      "kind": "archive",
+      "path": "releases/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.tar.zst",
+      "releaseTag": "mailpit-v1.31.3-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/mailpit-v1.31.3-r0",
+      "assetId": 600473417,
+      "size": 8766412,
+      "sha256": "57e39cb39b2288313e26abe9ae9300f6af9332abd1f76f4d67be533741b2c942",
+      "url": "https://github.com/supabase/slim-services/releases/download/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.tar.zst"
+    },
+    {
+      "service": "mail",
+      "kind": "manifest",
+      "path": "releases/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.manifest.json",
+      "releaseTag": "mailpit-v1.31.3-r0",
+      "releaseApi": "https://api.github.com/repos/supabase/slim-services/releases/tags/mailpit-v1.31.3-r0",
+      "assetId": 600473392,
+      "size": 2737,
+      "sha256": "36595519f40e406b17a0ce6e21f153400f217ae24b0365f0a5c495ff315b9f82",
+      "url": "https://github.com/supabase/slim-services/releases/download/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.manifest.json"
+    }
+  ]
+}

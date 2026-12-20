@@ -1,0 +1,16 @@
+# Review-only image recipe. Not a runnable workflow or approved launch.
+# The Docker control plane must already have pulled these exact public amd64 manifests.
+FROM docker.io/library/postgres@sha256:c971265bf9c7e0a53d124a8d1d08ec8ced4d51476eba8ae119301a925f8b83f5 AS pg17witness
+FROM docker.io/library/node@sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0
+COPY --from=pg17witness --chown=0:0 --chmod=0555 /usr/lib/postgresql/17/bin/pg_controldata /opt/t004/bin/pg_controldata
+# Staged context is a separately reviewed seal: four verified extracted distributions,
+# artifact provenance and runtime checks; a separately pinned Hono build/runtime bundle;
+# only copied holders and no secrets, user checkout, images/daemon sockets, or env files.
+COPY --chown=0:0 payload/ /opt/t004/payload/
+ENV HOME=/fixture/home \
+    TMPDIR=/fixture/tmp \
+    LANG=C.UTF-8
+# Set the fixed working directory at docker create, not with a potential mkdir layer.
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/node", "/opt/t004/payload/fixture-supervisor.mjs"]
+CMD []
