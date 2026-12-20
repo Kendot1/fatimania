@@ -1,44 +1,46 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { AuthLayout } from './auth-layout'
 
 const passwordLengthError = 'Password must be at least 12 characters.'
+const pendingAnnouncement = 'Submitting registration…'
+const registrationResult =
+  'If registration can proceed, a confirmation message may be sent. Check your email or try again later.'
+const registrationUnconfirmed = `We couldn’t confirm the request. ${registrationResult}`
 
 export function Register({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const inFlight = useRef(false)
   const invalidPassword = message === passwordLengthError
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (inFlight.current) return
     if (Array.from(password).length < 12) {
       setMessage(passwordLengthError)
       return
     }
+    inFlight.current = true
     setPending(true)
     setMessage('')
-    const responseError = await (async () => {
-      try {
-        const { error } = await client.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/confirm`,
-          },
-        })
-        return Boolean(error)
-      } catch {
-        return true
-      }
-    })()
-    setPassword('')
-    setMessage(
-      responseError
-        ? 'We couldn’t complete that request. If registration can proceed, a confirmation message may be sent. Check your email or try again later.'
-        : 'If registration can proceed, a confirmation message may be sent. Check your email or try again later.',
-    )
-    setPending(false)
+    try {
+      const { error } = await client.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/confirm`,
+        },
+      })
+      setMessage(error ? registrationUnconfirmed : registrationResult)
+    } catch {
+      setMessage(registrationUnconfirmed)
+    } finally {
+      setPassword('')
+      inFlight.current = false
+      setPending(false)
+    }
   }
   return (
     <AuthLayout
@@ -54,6 +56,7 @@ export function Register({ client }: { client: SupabaseClient }) {
             spellCheck={false}
             required
             autoComplete="email"
+            readOnly={pending}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -70,6 +73,7 @@ export function Register({ client }: { client: SupabaseClient }) {
               invalidPassword ? 'password-help password-error' : 'password-help'
             }
             autoComplete="new-password"
+            readOnly={pending}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value)
@@ -82,7 +86,7 @@ export function Register({ client }: { client: SupabaseClient }) {
           eligibility.
         </p>
         <button className="auth-button" disabled={pending} type="submit">
-          {pending ? 'Please wait…' : 'Create account'}
+          {pending ? pendingAnnouncement : 'Create account'}
         </button>
         {message && (
           <p
@@ -98,6 +102,9 @@ export function Register({ client }: { client: SupabaseClient }) {
           </p>
         )}
       </form>
+      <p className="sr-only" aria-live="polite">
+        {pending ? pendingAnnouncement : ''}
+      </p>
       <nav className="auth-links" aria-label="Account options">
         <a className="auth-link" href="/sign-in">
           Already have an account? Sign in

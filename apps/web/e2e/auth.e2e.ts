@@ -223,6 +223,63 @@ async function signIn(page: Page, email: string, password: string) {
     .press('Enter')
 }
 
+test('registration keeps the submitted fields fixed during a pending request on mobile', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(mobile)
+  let releaseSignup!: () => void
+  const delaySignup = new Promise<void>((resolve) => {
+    releaseSignup = resolve
+  })
+  await page.route(
+    (url) => url.origin === origin && url.pathname === '/auth/v1/signup',
+    async (route) => {
+      if (route.request().method() === 'POST') await delaySignup
+      await route.fallback()
+    },
+  )
+
+  await page.goto('/register')
+  const email = page.getByLabel('Email')
+  const password = page.getByLabel('Password')
+  const submittedPassword = 'synthetic-pending-password-2026'
+  await email.fill(registrationAddress)
+  await password.fill(submittedPassword)
+  try {
+    await page.getByRole('button', { name: 'Create account' }).press('Enter')
+    await expect(
+      page.getByRole('button', { name: 'Submitting registration…' }),
+    ).toBeDisabled()
+    await expect(page.locator('[aria-live="polite"]')).toHaveText(
+      'Submitting registration…',
+    )
+    await expect(email).not.toBeEditable()
+    await expect(password).not.toBeEditable()
+    await email.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.type('x')
+    await password.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.type('x')
+    await expect(email).toHaveValue(registrationAddress)
+    await expect(password).toHaveValue(submittedPassword)
+    await expectNoOverflow(page)
+  } finally {
+    releaseSignup()
+  }
+
+  await expect(page.getByRole('status')).toContainText(
+    'a confirmation message may be sent',
+  )
+  await expect(email).toBeEditable()
+  await expect(password).toBeEditable()
+  await expect(password).toHaveValue('')
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    signup: 1,
+  })
+})
+
 test('registration feedback, synthetic confirmation, then protected Account and keyboard sign-out', async ({
   page,
   request,
