@@ -93,9 +93,19 @@ it('exchanges the recovery code only when an acceptable password is submitted', 
   render(<ResetPassword client={client} />)
   const password = screen.getByLabelText('New password')
   fireEvent.change(password, { target: { value: 'elevenchars' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
+  const submit = screen.getByRole('button', { name: 'Set new password' })
+  submit.focus()
+  fireEvent.click(submit)
+  expect.soft(document.activeElement).toBe(password)
+  expect.soft(password.getAttribute('aria-invalid')).toBe('true')
+  expect(password.getAttribute('aria-describedby')?.split(' ')).toContain(
+    screen.getByRole('alert').id,
+  )
   expect(exchangeCodeForSession).not.toHaveBeenCalled()
   fireEvent.change(password, { target: { value: 'abcdefghijkl' } })
+  expect(password.getAttribute('aria-invalid')).toBeNull()
+  expect(password.getAttribute('aria-describedby')).toBe('reset-password-help')
+  expect(screen.queryByRole('alert')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
   expect(
     (
