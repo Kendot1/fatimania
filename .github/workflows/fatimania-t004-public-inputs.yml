@@ -1,0 +1,27 @@
+name: Fatimania T004 public input qualification only
+
+on:
+  push:
+    branches: [qa/fatimania-t004-public-inputs-3b84583-v1]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fatimania-t004-public-inputs-once-v1
+  cancel-in-progress: false
+
+jobs:
+  input-qualification-only:
+    if: github.repository_id == '1491510293' && github.event.created == true && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the reviewed QA commit and its original parent
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Qualify the ten public release inputs without executing them
+        shell: bash
+        run: /usr/bin/python3 -I -B .github/fatimania-t004-public-inputs/acquire.py

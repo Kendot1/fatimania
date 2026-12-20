@@ -1,0 +1,109 @@
+{
+  "schema": "fatimania-t004-acquisition-only-v1",
+  "sourceHead": "3b84583dcd1457cd7f035c9e1d4561b73a4a53b6",
+  "sourceTree": "8ccf15e7d2cac551fcde88b786d84223eed2dfcb",
+  "sourceLock": "cf299a2329eb52015af8f1ee200c7a41bad7be17",
+  "acceptedBodyBudget": 261694465,
+  "assets": [
+    {
+      "publicLabel": "node-v24.24.0-linux-x64.tar.xz",
+      "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz",
+      "sha256": "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
+      "maxBytes": 83886080,
+      "exactBytes": null,
+      "releaseAssetID": null,
+      "releaseTag": "v24.24.0",
+      "kind": "node-archive"
+    },
+    {
+      "publicLabel": "pnpm-linuxstatic-x64",
+      "url": "https://github.com/pnpm/pnpm/releases/download/v10.25.0/pnpm-linuxstatic-x64",
+      "sha256": "4c4237b22d6b312b8b40c22fcc2150b0640a24945174529627e9a3d99457d430",
+      "maxBytes": 63469407,
+      "exactBytes": 63469407,
+      "releaseAssetID": 325944234,
+      "releaseTag": "v10.25.0",
+      "kind": "standalone-package-manager"
+    },
+    {
+      "publicLabel": "postgres-17.12.0.006-r0-linux-amd64.tar.zst",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.tar.zst",
+      "sha256": "1ecf4bff9f15927617af18ef27d7e407c3200efa5d1686614961b29d7babfd8c",
+      "maxBytes": 89689414,
+      "exactBytes": 89689414,
+      "releaseAssetID": 814551263,
+      "releaseTag": "postgres-17.12.0.006-r0",
+      "kind": "native-archive"
+    },
+    {
+      "publicLabel": "postgres-17.12.0.006-r0-linux-amd64.manifest.json",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgres-17.12.0.006-r0/postgres-17.12.0.006-r0-linux-amd64.manifest.json",
+      "sha256": "cd4445ed410f0659212d061642c5a8399eb8e0bbf134e4f91ff3290d0178cd37",
+      "maxBytes": 2127,
+      "exactBytes": 2127,
+      "releaseAssetID": 814551236,
+      "releaseTag": "postgres-17.12.0.006-r0",
+      "kind": "native-manifest"
+    },
+    {
+      "publicLabel": "postgrest-v16.7-r0-linux-amd64.tar.zst",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.tar.zst",
+      "sha256": "1609db2701672fc28fcc392d716650ec9d6ed443afc9a44bb0b623ac2b1730a7",
+      "maxBytes": 4856312,
+      "exactBytes": 4856312,
+      "releaseAssetID": 835071529,
+      "releaseTag": "postgrest-v16.7-r0",
+      "kind": "native-archive"
+    },
+    {
+      "publicLabel": "postgrest-v16.7-r0-linux-amd64.manifest.json",
+      "url": "https://github.com/supabase/slim-services/releases/download/postgrest-v16.7-r0/postgrest-v16.7-r0-linux-amd64.manifest.json",
+      "sha256": "7f2aad3f4bea9548124fae30383c9407609c1dc7a0f23ffeaebd63359e2d08d0",
+      "maxBytes": 1751,
+      "exactBytes": 1751,
+      "releaseAssetID": 835071497,
+      "releaseTag": "postgrest-v16.7-r0",
+      "kind": "native-manifest"
+    },
+    {
+      "publicLabel": "auth-v2.199.0-r0-linux-amd64.tar.zst",
+      "url": "https://github.com/supabase/slim-services/releases/download/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.tar.zst",
+      "sha256": "c16c386280fd3d154383265a14573b623c16a1b1727d5370bb216ca26365642e",
+      "maxBytes": 11018011,
+      "exactBytes": 11018011,
+      "releaseAssetID": 793026193,
+      "releaseTag": "auth-v2.199.0-r0",
+      "kind": "native-archive"
+    },
+    {
+      "publicLabel": "auth-v2.199.0-r0-linux-amd64.manifest.json",
+      "url": "https://github.com/supabase/slim-services/releases/download/auth-v2.199.0-r0/auth-v2.199.0-r0-linux-amd64.manifest.json",
+      "sha256": "9a1e39caa864f5a5f3939e5e71fa57c2f3ecc9a78bfa5e9639cdc3fef2ad98ca",
+      "maxBytes": 2214,
+      "exactBytes": 2214,
+      "releaseAssetID": 793026168,
+      "releaseTag": "auth-v2.199.0-r0",
+      "kind": "native-manifest"
+    },
+    {
+      "publicLabel": "mailpit-v1.31.3-r0-linux-amd64.tar.zst",
+      "url": "https://github.com/supabase/slim-services/releases/download/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.tar.zst",
+      "sha256": "57e39cb39b2288313e26abe9ae9300f6af9332abd1f76f4d67be533741b2c942",
+      "maxBytes": 8766412,
+      "exactBytes": 8766412,
+      "releaseAssetID": 600473417,
+      "releaseTag": "mailpit-v1.31.3-r0",
+      "kind": "native-archive"
+    },
+    {
+      "publicLabel": "mailpit-v1.31.3-r0-linux-amd64.manifest.json",
+      "url": "https://github.com/supabase/slim-services/releases/download/mailpit-v1.31.3-r0/mailpit-v1.31.3-r0-linux-amd64.manifest.json",
+      "sha256": "36595519f40e406b17a0ce6e21f153400f217ae24b0365f0a5c495ff315b9f82",
+      "maxBytes": 2737,
+      "exactBytes": 2737,
+      "releaseAssetID": 600473392,
+      "releaseTag": "mailpit-v1.31.3-r0",
+      "kind": "native-manifest"
+    }
+  ]
+}
