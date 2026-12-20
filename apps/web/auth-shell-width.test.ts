@@ -4,6 +4,15 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
 const css = readFileSync(new URL('./src/styles.css', import.meta.url), 'utf8')
+const documentMinimums = [
+  ...css.matchAll(/^(?:html|body)(?:,\s*(?:html|body))*\s*\{([^}]*)\}/gm),
+].flatMap(([, declarations]) =>
+  [
+    ...declarations.matchAll(
+      /\bmin-(?:width|inline-size):\s*(\d+(?:\.\d+)?)px\s*;/g,
+    ),
+  ].map(([, minimum]) => Number(minimum)),
+)
 const splitTracks =
   /^\.auth-shell \{[^}]*grid-template-columns:\s*([^;]+);/m.exec(css)?.[1] ?? ''
 const stacked =
@@ -18,6 +27,7 @@ const minimums = [
 
 it.each([
   [320, 0],
+  [320, 15],
   [820, 0],
   [821, 0],
   [840, 0],
@@ -46,6 +56,14 @@ it.each([
     }, 0)
     // The media query sees the viewport; grid tracks see its available area.
     const layoutMinimum = viewport <= Number(stacked?.[1]) ? 0 : splitMinimum
-    expect(layoutMinimum).toBeLessThanOrEqual(available)
+    expect(Math.max(layoutMinimum, ...documentMinimums)).toBeLessThanOrEqual(
+      available,
+    )
   },
 )
+
+it('lets a long Account email wrap inside the available column', () => {
+  expect(css).toMatch(
+    /^\.account-email\s*\{[^}]*overflow-wrap:\s*anywhere\s*;/m,
+  )
+})

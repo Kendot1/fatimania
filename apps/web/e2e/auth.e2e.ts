@@ -352,11 +352,32 @@ test('ordinary recovery changes only the synthetic account password', async ({
   request,
 }) => {
   await page.setViewportSize(desktop)
+  let passwordUpdates = 0
+  page.on('request', (call) => {
+    if (
+      call.method() === 'PUT' &&
+      new URL(call.url()).pathname === '/auth/v1/user'
+    )
+      passwordUpdates++
+  })
+  const passwordInputs = page.locator('input[type="password"]')
+  const setPassword = page.getByRole('button', {
+    name: 'Set new password',
+    exact: true,
+  })
+
   await page.goto('/reset-password')
   await expect(page.getByRole('alert')).toContainText(
     'Request a new recovery link',
   )
-  await expect(page.getByLabel('New password')).toHaveCount(0)
+  await expect(passwordInputs).toHaveCount(0)
+  await expect(setPassword).toHaveCount(0)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 0,
+    exchange: 0,
+    update: 0,
+  })
+  expect(passwordUpdates).toBe(0)
   await page.getByRole('link', { name: 'Request a new recovery link' }).click()
   await page.getByLabel('Email').fill(recoveryAddress)
   await page.getByRole('button', { name: 'Request recovery' }).press('Enter')
@@ -364,8 +385,14 @@ test('ordinary recovery changes only the synthetic account password', async ({
   await page.goto('/__qa/open-mail/recovery')
   await expect(page).toHaveURL(origin + '/reset-password')
   await expectNoOverflow(page)
-  await page.getByLabel('New password').fill(replacementPassword)
-  await page.getByRole('button', { name: 'Set new password' }).press('Enter')
+  // A containing section is labelled "Choose a new password"; fill only the
+  // exactly labelled password input, not a similarly named region.
+  const replacement = passwordInputs.and(
+    page.getByLabel('New password', { exact: true }),
+  )
+  await expect(replacement).toHaveCount(1)
+  await replacement.fill(replacementPassword)
+  await setPassword.press('Enter')
   await expect(page.getByRole('status')).toHaveText(
     'Password changed. Sign in with your new password.',
   )
@@ -375,6 +402,7 @@ test('ordinary recovery changes only the synthetic account password', async ({
     update: 1,
     logout: 1,
   })
+  expect(passwordUpdates).toBe(1)
   await page.getByRole('link', { name: 'Sign in', exact: true }).click()
   await signIn(page, recoveryAddress, initialPassword)
   await expect(page.getByRole('alert')).toContainText('Unable to sign in')
