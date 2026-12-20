@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   discardEmailLinkSession,
   exchangeEmailLink,
@@ -71,12 +71,14 @@ export function ResetPassword({ client }: { client: SupabaseClient }) {
     'ready' | 'pending' | 'invalid' | 'failed' | 'done'
   >(code ? 'ready' : 'invalid')
   const [tooShort, setTooShort] = useState(false)
+  const passwordInput = useRef<HTMLInputElement>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!code || state !== 'ready') return
     if (Array.from(password).length < 12) {
       setTooShort(true)
+      passwordInput.current?.focus()
       return
     }
     setState('pending')
@@ -115,6 +117,8 @@ export function ResetPassword({ client }: { client: SupabaseClient }) {
                 name="password"
                 required
                 autoComplete="new-password"
+                ref={passwordInput}
+                aria-invalid={tooShort || undefined}
                 aria-describedby={`reset-password-help${tooShort ? ' reset-password-error' : ''}`}
                 value={password}
                 onChange={(e) => {
