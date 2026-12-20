@@ -1,0 +1,495 @@
+import { expect, test as base } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+const origin = 'http://127.0.0.1:5179'
+const registrationAddress = 'fatimania-e2e-register@example.test'
+const recoveryAddress = 'fatimania-e2e-recover@example.test'
+const initialPassword = 'synthetic-recovery-before-2026'
+const replacementPassword = 'synthetic-recovery-after-2026'
+const mobile = { width: 320, height: 900 }
+const desktop = { width: 1440, height: 900 }
+
+const test = base.extend<{ localOnly: void }>({
+  localOnly: [
+    async ({ context, request }, use) => {
+      let blocked = 0
+      await context.route('**/*', async (route) => {
+        if (new URL(route.request().url()).origin === origin) {
+          await route.continue()
+        } else {
+          blocked++
+          await route.abort('blockedbyclient')
+        }
+      })
+      const reset = await request.post('/__qa/reset')
+      expect(reset.ok()).toBe(true)
+      await use(undefined)
+      expect(blocked, 'Requests outside the synthetic loopback app').toBe(0)
+    },
+    { auto: true },
+  ],
+})
+
+async function metrics(page: Page) {
+  return page.evaluate(() => {
+    const grid = document.querySelector('.auth-shell')
+    if (!(grid instanceof HTMLElement)) throw new Error('Auth shell missing')
+    return {
+      viewport: window.innerWidth,
+      client: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      shell: grid.clientWidth,
+      shellContent: grid.scrollWidth,
+    }
+  })
+}
+
+async function expectNoOverflow(page: Page) {
+  const size = await metrics(page)
+  expect(
+    size.documentWidth,
+    'whole document fits its client width',
+  ).toBeLessThanOrEqual(size.client)
+  expect(
+    size.shellContent,
+    'auth grid fits its available content width',
+  ).toBeLessThanOrEqual(size.shell)
+  return size
+}
+
+const sizes = [
+  { width: 320, gutter: 0 },
+  { width: 821, gutter: 0 },
+  { width: 850, gutter: 17 },
+  { width: 851, gutter: 17 },
+  { width: 867, gutter: 30 },
+  { width: 1440, gutter: 0 },
+]
+
+for (const { width, gutter } of sizes) {
+  test(
+    'sign-in renders without horizontal overflow at ' + width + ' CSS px',
+    async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/sign-in')
+      await expect(
+        page.getByRole('heading', { name: 'Sign in to Fatimania' }),
+      ).toBeVisible()
+      let reservation = 'none'
+      if (gutter) {
+        await page.addStyleTag({
+          content:
+            'html { overflow-y: scroll; scrollbar-gutter: stable; }' +
+            'html::-webkit-scrollbar { width: ' +
+            gutter +
+            'px; }',
+        })
+        const observed = await metrics(page)
+        if (observed.viewport - observed.client === gutter) {
+          reservation = 'classic-root-gutter'
+          info.annotations.push({
+            type: 'scrollbar',
+            description: 'Measured ' + gutter + 'px classic root gutter',
+          })
+        } else {
+          reservation = 'test-only-reduced-content-width'
+          // Overlay implementations can ignore the gutter. Still render at the
+          // same viewport/media width with less real space available to the grid.
+          info.annotations.push({
+            type: 'scrollbar',
+            description:
+              'Overlay engine: reserved ' + gutter + 'px in test-only body CSS',
+          })
+          await page.addStyleTag({
+            content:
+              'html { overflow-y: auto; scrollbar-gutter: auto; }' +
+              'body { width: calc(100vw - ' +
+              gutter +
+              'px); }',
+          })
+        }
+        expect((await metrics(page)).shell).toBe(width - gutter)
+      }
+      const measured = await expectNoOverflow(page)
+      expect(measured.viewport).toBe(width)
+      console.log('Auth layout CSS pixels:', {
+        ...measured,
+        gutter,
+        reservation,
+      })
+      const story = page.getByRole('complementary', { name: 'About Fatimania' })
+      if (width <= 850) await expect(story).toBeHidden()
+      else await expect(story).toBeVisible()
+    },
+  )
+}
+
+function rgb(value: string) {
+  const values = value.match(/[\d.]+/g)?.map(Number)
+  if (!value.startsWith('rgb') || !values || values.length < 3)
+    throw new Error('Unexpected computed color format')
+  return values
+}
+
+function luminance(channels: number[]) {
+  const weights = [0.2126, 0.7152, 0.0722]
+  return channels.slice(0, 3).reduce((sum, channel, i) => {
+    const s = channel / 255
+    const linear = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    return sum + weights[i] * linear
+  }, 0)
+}
+
+function contrast(foreground: string, background: string) {
+  const fg = rgb(foreground)
+  const bg = rgb(background)
+  const opacity = fg[3] ?? 1
+  const visible = bg.map(
+    (channel, i) => fg[i] * opacity + channel * (1 - opacity),
+  )
+  const a = luminance(visible)
+  const b = luminance(bg)
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+async function expectVisibleFocus(control: Locator, surface: Locator) {
+  await expect(control).toBeFocused()
+  const ring = await control.evaluate((element) => {
+    const computed = getComputedStyle(element)
+    return {
+      drawn: computed.outlineStyle !== 'none',
+      color: computed.outlineColor,
+      width: parseFloat(computed.outlineWidth),
+      keyboard: element.matches(':focus-visible'),
+    }
+  })
+  const background = await surface.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  )
+  expect(ring.keyboard).toBe(true)
+  expect(ring.drawn).toBe(true)
+  expect(ring.width).toBeGreaterThanOrEqual(2)
+  expect(contrast(ring.color, background)).toBeGreaterThanOrEqual(3)
+}
+
+for (const viewport of [mobile, desktop]) {
+  test(
+    'real keyboard and visible focus at ' + viewport.width + ' CSS px',
+    async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('/sign-in')
+      const main = page.getByRole('main')
+      const heading = main.getByRole('heading', {
+        name: 'Sign in to Fatimania',
+      })
+      await expect(heading).toBeVisible()
+      const skip = page.getByRole('link', { name: 'Skip to main content' })
+      await page.keyboard.press('Tab')
+      await expect(skip).toBeFocused()
+      if (viewport.width === desktop.width) {
+        await page.keyboard.press('Tab')
+        await expectVisibleFocus(
+          page.getByRole('link', { name: 'Fatimania home' }),
+          page.getByRole('complementary', { name: 'About Fatimania' }),
+        )
+        await page.keyboard.press('Shift+Tab')
+        await expect(skip).toBeFocused()
+      }
+      await page.keyboard.press('Enter')
+      await expect(main).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(main.getByLabel('Email'), main)
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(main.getByLabel('Password'), main)
+      await page.keyboard.press('Tab')
+      const primary = main.getByRole('button', { name: 'Sign in', exact: true })
+      await expectVisibleFocus(primary, main)
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('link', { name: 'Create account' }),
+        main,
+      )
+      await page.keyboard.press('Shift+Tab')
+      await expect(primary).toBeFocused()
+    },
+  )
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page
+    .getByRole('button', { name: 'Sign in', exact: true })
+    .press('Enter')
+}
+
+test('registration feedback, synthetic confirmation, then protected Account and keyboard sign-out', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(mobile)
+  await page.goto('/account')
+  await expect(page).toHaveURL(origin + '/sign-in')
+  expect((await request.get('/api/v1/account')).status()).toBe(401)
+  await page.getByRole('link', { name: 'Create account' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Join your community' }),
+  ).toBeVisible()
+  await page.getByLabel('Email').fill(registrationAddress)
+  const password = page.getByLabel('Password')
+  const tooShort = 's'.repeat(10) + String.fromCodePoint(0x1f331)
+  await password.fill(tooShort)
+  await page.getByRole('button', { name: 'Create account' }).press('Enter')
+  const error = page.getByRole('status')
+  await expect(error).toHaveText('Password must be at least 12 characters.')
+  await expect(password).toHaveAttribute('aria-invalid', 'true')
+  await expect(password).toHaveAccessibleDescription(
+    /Password must be at least 12 characters/,
+  )
+  const feedback = await error.evaluate((element) => {
+    const css = getComputedStyle(element)
+    return {
+      text: css.color,
+      surface: css.backgroundColor,
+      error: element.classList.contains('auth-message-error'),
+    }
+  })
+  expect(feedback.error).toBe(true)
+  expect(contrast(feedback.text, feedback.surface)).toBeGreaterThanOrEqual(4.5)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    signup: 0,
+  })
+  await expectNoOverflow(page)
+
+  const valid = tooShort + 's'
+  await password.fill(valid)
+  await expect(password).not.toHaveAttribute('aria-invalid', 'true')
+  await page.getByRole('button', { name: 'Create account' }).press('Enter')
+  await expect(page.getByRole('status')).toContainText(
+    'a confirmation message may be sent',
+  )
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    signup: 1,
+  })
+
+  await page.goto('/__qa/open-mail/signup')
+  await expect(page).toHaveURL(origin + '/auth/confirm')
+  await expectNoOverflow(page)
+  await page.getByRole('button', { name: 'Continue to sign in' }).press('Enter')
+  await expect(page.getByRole('status')).toHaveText(
+    'Email confirmed. You can now sign in.',
+  )
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await signIn(page, registrationAddress, valid)
+
+  let attemptedDelete = 0
+  page.on('request', (call) => {
+    if (
+      call.method() === 'DELETE' &&
+      new URL(call.url()).pathname === '/api/v1/account'
+    )
+      attemptedDelete++
+  })
+  await expect(page).toHaveURL(origin + '/account')
+  for (const viewport of [mobile, desktop]) {
+    await page.setViewportSize(viewport)
+    // Return to a fresh page on desktop: the skip link added a fragment on mobile.
+    if (viewport.width === mobile.width) await page.reload()
+    else await page.goto('/account')
+    await expect(page).toHaveURL(origin + '/account')
+    const main = page.getByRole('main')
+    await expect(
+      main.getByRole('heading', { name: 'Your account' }),
+    ).toBeVisible()
+    await expect(
+      main.getByText('Email: ' + registrationAddress, { exact: true }),
+    ).toBeVisible()
+    await expect(
+      main.getByText('Email confirmation: Confirmed', { exact: true }),
+    ).toBeVisible()
+    await expectNoOverflow(page)
+
+    await page.keyboard.press('Tab')
+    await expect(
+      page.getByRole('link', { name: 'Skip to main content' }),
+    ).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(main).toBeFocused()
+    await page.keyboard.press('Tab')
+    const signOut = main.getByRole('button', { name: 'Sign out' })
+    await expectVisibleFocus(signOut, main)
+    await page.keyboard.press('Tab')
+    await expectVisibleFocus(main.getByLabel('Current password'), main)
+    await page.keyboard.press('Tab')
+    const confirmation = main.getByRole('checkbox')
+    await expect(confirmation).toBeFocused()
+    const deletion = main.getByRole('button', { name: 'Delete my account' })
+    await expect(deletion).toBeDisabled()
+    await page.keyboard.press('Space')
+    await expect(confirmation).toBeChecked()
+    await expect(deletion).toBeEnabled()
+    await page.keyboard.press('Space')
+    await expect(deletion).toBeDisabled()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(signOut).toBeFocused()
+  }
+
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(origin + '/sign-in')
+  await expect(page.getByText(registrationAddress)).toHaveCount(0)
+  await page.goto('/account')
+  await expect(page).toHaveURL(origin + '/sign-in')
+  expect(attemptedDelete).toBe(0)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    exchange: 1,
+    logout: 2, // email-confirmation session and normal local sign-out
+  })
+})
+
+test('ordinary recovery changes only the synthetic account password', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(desktop)
+  let pkceExchanges = 0
+  const jwksResponses: number[] = []
+  const passwordUpdates: Array<{
+    fields: string[]
+    usesNullPkceMetadata: boolean
+    sendsReplacementPassword: boolean
+  } | null> = []
+  page.on('request', (call) => {
+    const url = new URL(call.url())
+    if (url.origin !== origin) return
+    if (
+      call.method() === 'POST' &&
+      url.pathname === '/auth/v1/token' &&
+      url.searchParams.get('grant_type') === 'pkce'
+    )
+      pkceExchanges++
+    if (call.method() === 'PUT' && url.pathname === '/auth/v1/user') {
+      let parsed: unknown
+      try {
+        parsed = call.postDataJSON()
+      } catch {
+        passwordUpdates.push(null)
+        return
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        passwordUpdates.push(null)
+        return
+      }
+      const body = parsed as Record<string, unknown>
+      // Report only field names and booleans, not any request values.
+      passwordUpdates.push({
+        fields: Object.keys(body).sort(),
+        usesNullPkceMetadata:
+          body.code_challenge === null && body.code_challenge_method === null,
+        sendsReplacementPassword: body.password === replacementPassword,
+      })
+    }
+  })
+  page.on('response', (response) => {
+    if (
+      response.url() === origin + '/auth/v1/.well-known/jwks.json' &&
+      response.request().method() === 'GET'
+    )
+      jwksResponses.push(response.status())
+  })
+  const passwordInputs = page.locator('input[type="password"]')
+  const setPassword = page.getByRole('button', {
+    name: 'Set new password',
+    exact: true,
+  })
+
+  await page.goto('/reset-password')
+  await expect(page.getByRole('alert')).toContainText(
+    'Request a new recovery link',
+  )
+  await expect(passwordInputs).toHaveCount(0)
+  await expect(setPassword).toHaveCount(0)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 0,
+    exchange: 0,
+    update: 0,
+  })
+  expect(pkceExchanges).toBe(0)
+  expect(passwordUpdates).toHaveLength(0)
+  await page.getByRole('link', { name: 'Request a new recovery link' }).click()
+  await page.getByLabel('Email').fill(recoveryAddress)
+  await page.getByRole('button', { name: 'Request recovery' }).press('Enter')
+  await expect(page.getByRole('status')).toContainText('a message may be sent')
+  // Observe the direct fake verification request, not an intercepted redirect.
+  const fakeVerify = origin + '/__qa/open-mail/recovery'
+  const [firstHop] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url() === fakeVerify && response.request().method() === 'GET',
+    ),
+    page.goto(fakeVerify),
+  ])
+  expect(firstHop.status()).toBe(302)
+  const callback = URL.parse(
+    (await firstHop.headerValue('location')) ?? '',
+    origin,
+  )
+  expect({
+    isLocalReset:
+      callback?.origin === origin && callback.pathname === '/reset-password',
+    codes: callback?.searchParams.getAll('code').length,
+    flowIds: callback?.searchParams.getAll('sb_flow_id').length,
+  }).toEqual({ isLocalReset: true, codes: 1, flowIds: 1 })
+  // Require a clean address before any password can be entered.
+  await expect(page).toHaveURL(origin + '/reset-password')
+  await expectNoOverflow(page)
+  // A containing section is labelled "Choose a new password"; fill only the
+  // exactly labelled password input, not a similarly named region.
+  const replacement = passwordInputs.and(
+    page.getByLabel('New password', { exact: true }),
+  )
+  await expect(replacement).toHaveCount(1)
+  await replacement.fill('elevenchars')
+  await setPassword.press('Enter')
+  await expect(page.getByRole('alert')).toContainText(
+    'Enter at least 12 characters',
+  )
+  await expect(replacement).toHaveAccessibleDescription(
+    /Enter at least 12 characters/,
+  )
+  expect(pkceExchanges).toBe(0)
+  expect(passwordUpdates).toHaveLength(0)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 1,
+    exchange: 0,
+    update: 0,
+  })
+
+  await replacement.fill(replacementPassword)
+  await setPassword.press('Enter')
+  await expect(page.getByRole('status')).toHaveText(
+    'Password changed. Sign in with your new password.',
+  )
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 1,
+    exchange: 1,
+    update: 1,
+    logout: 1,
+  })
+  expect(pkceExchanges).toBe(1)
+  expect(jwksResponses).toEqual([200])
+  expect(passwordUpdates).toEqual([
+    {
+      fields: ['code_challenge', 'code_challenge_method', 'password'],
+      usesNullPkceMetadata: true,
+      sendsReplacementPassword: true,
+    },
+  ])
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await signIn(page, recoveryAddress, initialPassword)
+  await expect(page.getByRole('alert')).toContainText('Unable to sign in')
+  await signIn(page, recoveryAddress, replacementPassword)
+  await expect(
+    page.getByText('Email: ' + recoveryAddress, { exact: true }),
+  ).toBeVisible()
+})

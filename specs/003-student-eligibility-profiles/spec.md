@@ -2,7 +2,7 @@
 
 **Feature Branch**: feature/003-student-eligibility-profiles
 **Created**: 2026-12-19
-**Status**: Draft for owner review (product F-002; repository 003). Feature 002 must be accepted and merged, and the owner must approve the Feature 003 documents, before implementation.
+**Status**: Draft for owner review (product F-002; repository 003). Feature 002 must be accepted and merged, and the owner must approve the Feature 003 documents, before implementation. The narrower 002 Auth Core milestone, if merged, does not by itself satisfy this prerequisite. Auth Core merged to main at `999f59f` with the hosted acceptance exceptions recorded separately. Do not treat that scoped merge as T001 closure. Planning and review can proceed; feasibility and implementation remain gated by T001/T002.
 
 ## Input and scope
 
@@ -14,6 +14,8 @@ Fatimania supports all OLFU campuses, including cross-campus collaboration. It i
 - Use the current effective account email and existing native confirmation flow. A pending candidate never qualifies. Under the accepted Feature 002 lifecycle, only the old address can qualify while it is still the provider-confirmed effective address. No separate linking flow or OLFU SSO. The real domain allowlist stays empty until exact domains are verified; the candidate `student.fatima.edu.ph` is not yet confirmed by definitive university guidance.
 - Profiles default private. Shared card is alias/display name, self-reported campus and skills only. Optional bio is owner-only. A viewer need not publish in order to browse. Real discovery stays disabled until reporting, blocking, moderation, retention, and separate launch review. Synthetic demonstration only.
 - Owner review remains required for this spec and plan. Before real rollout confirm domain, adult-cohort grant authority, moderator, retention/deletion and re-verification process. No hosted migration or live data in this slice.
+
+**Acceptance traceability only.** FR-001 refers to the actually accepted Feature 002 Auth surfaces; this slice does not enable held settings. Apply the existing API contract's caller-bound preview and separate consent-write generation to FR-005/007 and SC-002. The existing stale-delay cases are: prior enable after a later already-off opt-out, stale confirmed delete after an edit/recreation, and no confirmed state from a lost response. These checks do not add product capabilities or change the requirements.
 
 ## User scenarios and acceptance
 

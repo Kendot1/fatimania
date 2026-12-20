@@ -2,15 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
 import { AuthLayout } from './auth-layout'
 
+const passwordLengthError = 'Password must be at least 12 characters.'
+
 export function Register({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const invalidPassword = message === passwordLengthError
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (Array.from(password).length < 12) {
-      setMessage('Password must be at least 12 characters.')
+      setMessage(passwordLengthError)
       return
     }
     setPending(true)
@@ -62,10 +65,16 @@ export function Register({ client }: { client: SupabaseClient }) {
             name="password"
             required
             minLength={12}
-            aria-describedby="password-help"
+            aria-invalid={invalidPassword || undefined}
+            aria-describedby={
+              invalidPassword ? 'password-help password-error' : 'password-help'
+            }
             autoComplete="new-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              if (invalidPassword) setMessage('')
+            }}
           />
         </label>
         <p className="auth-inline-note" id="password-help">
@@ -76,7 +85,15 @@ export function Register({ client }: { client: SupabaseClient }) {
           {pending ? 'Please wait…' : 'Create account'}
         </button>
         {message && (
-          <p className="auth-message" role="status">
+          <p
+            className={
+              invalidPassword
+                ? 'auth-message auth-message-error'
+                : 'auth-message'
+            }
+            id={invalidPassword ? 'password-error' : undefined}
+            role="status"
+          >
             {message}
           </p>
         )}

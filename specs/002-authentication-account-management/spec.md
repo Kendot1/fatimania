@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Owner-approved targeted email-change revision; technical architecture conditionally approved. Security guarantees require the plan's local feasibility go/no-go; task list review precedes production implementation.
+**Status**: The owner approved the [internal Auth Core milestone](#owner-approved-internal-auth-core-milestone); its technical acceptance is pending. The targeted native email-change revision and conditional architecture approval remain in effect for full Feature 002. Security guarantees require the plan's go/no-go; task list review precedes production implementation.
 
 **Input**: Owner's Feature 002 authentication and account management description.
 
@@ -88,6 +88,8 @@ A signed-in user views their account information and manages controls approved f
 
 **Independent Test**: Inspect a synthetic account, exercise approved controls, and attempt cross-user access.
 
+**Auth Core**: Scenarios 1–2 and 8–9 remain mandatory. Scenarios 3–7 and 10–11 cover the deferred signed-in settings changes and remain required for full Feature 002.
+
 **Acceptance Scenarios**:
 
 1. Given a signed-in user, when the account screen opens, then their registered email and confirmation status are shown, but their password is not.
@@ -144,14 +146,14 @@ A user navigates authentication and account screens on mobile or desktop using a
 - **FR-005**: Protected pages and operations MUST deny unauthenticated, expired, or revoked sessions. Protected backend operations MUST independently validate authentication; client navigation restrictions alone are insufficient.
 - **FR-006**: Users MUST be able to request recovery by email and set a new password only with valid, unexpired, unused authorization for that purpose. After reset, the old password MUST cease to authenticate and all previously existing sessions MUST end.
 - **FR-007**: Registration, confirmation requests, and recovery requests MUST avoid revealing account existence in visible responses. Errors MUST NOT expose passwords, session information, or private account data.
-- **FR-008**: Signed-in users MUST be able to view their registered email and confirmation status and manage their own password, email, and account deletion as specified in FR-014 through FR-016. The application requires current-password reauthentication for each sensitive action; native enforcement for email changes is not guaranteed.
+- **FR-008**: Signed-in users MUST be able to view their registered email and confirmation status and manage their own password, email, and account deletion as specified in FR-014 through FR-016. The application requires current-password reauthentication for each sensitive action; native enforcement for email changes is not guaranteed. Auth Core retains account viewing and permanent deletion; only the two signed-in settings changes are deferred.
 - **FR-009**: Users MUST NOT view or manage another user's account information without authorization.
 - **FR-010**: Registration and confirmation MUST NOT grant student-verified status or student-restricted access. Do not collect student-verification evidence.
 - **FR-011**: Interfaces MUST provide navigation between relevant flows, labelled controls, validation, loading states, and understandable success and failure feedback.
 - **FR-012**: Interfaces MUST support mobile and desktop, keyboard operation, and assistive technology; field errors MUST be associated with inputs.
 - **FR-013**: Collect only email, password, and information necessary for authentication and account management; do not require profile or student eligibility information.
-- **FR-014**: A signed-in user MUST be able to change their password after successful reauthentication. Invalid input or failed reauthentication MUST leave the password unchanged; after success the old password MUST NOT authenticate, the new password MUST authenticate, all other existing sessions MUST end, and the current session MUST remain signed in.
-- **FR-015**: The account interface MUST require current-password reauthentication before requesting a native Supabase email change with confirmation of both current and new addresses. The existing address MUST remain effective until both confirmations complete. Invalid, expired or consumed links MUST NOT be accepted as new confirmations. Show clear pending, success and failure feedback without disclosing another account’s existence. The application-level reauthentication check is not necessarily enforced by direct provider requests. The interface MUST follow verified native session and request behavior; universal cross-device completion, custom supersession, and immediate all-session invalidation after email change are not required. If native behavior cannot deliver an appropriate secure user experience, defer the email-change interface for owner consideration instead of constructing custom confirmation infrastructure.
+- **FR-014**: A signed-in user MUST be able to change their password after successful reauthentication. Invalid input or failed reauthentication MUST leave the password unchanged; after success the old password MUST NOT authenticate, the new password MUST authenticate, all other existing sessions MUST end, and the current session MUST remain signed in. Deferred, not passed, for Auth Core; required for full Feature 002.
+- **FR-015**: The account interface MUST require current-password reauthentication before requesting a native Supabase email change with confirmation of both current and new addresses. The existing address MUST remain effective until both confirmations complete. Invalid, expired or consumed links MUST NOT be accepted as new confirmations. Show clear pending, success and failure feedback without disclosing another account’s existence. The application-level reauthentication check is not necessarily enforced by direct provider requests. The interface MUST follow verified native session and request behavior; universal cross-device completion, custom supersession, and immediate all-session invalidation after email change are not required. If native behavior cannot deliver an appropriate secure user experience, defer the email-change interface for owner consideration instead of constructing custom confirmation infrastructure. Deferred, not passed, for Auth Core; required for full Feature 002.
 - **FR-016**: A signed-in user MUST be able to permanently delete their account after successful reauthentication and explicit confirmation. Cancellation, failed reauthentication, or missing confirmation MUST leave the account unchanged. Completed deletion MUST permanently delete the account and its authentication data, invalidate access, and prevent subsequent authentication using the deleted account. Deletion of data introduced by future features is to be specified with those features.
 
 ### Non-Functional Requirements
@@ -172,13 +174,21 @@ A user navigates authentication and account screens on mobile or desktop using a
 
 ### Scope Boundaries and Dependencies
 
-- In scope: email/password registration, email confirmation, sign-in, sign-out, session continuity, recovery, access enforcement, account information, password and email changes, and permanent account deletion.
+- Full Feature 002 scope: email/password registration, email confirmation, sign-in, sign-out, session continuity, recovery, access enforcement, account information, signed-in password and email changes, and permanent account deletion.
 - Out of scope: OLFU student verification, profiles and onboarding, discovery, feeds, collaboration boards, private messaging, marketplace, administrative dashboards, social authentication, multi-factor authentication, account deactivation, active session management interfaces, account restoration, AI, and unrelated foundation work.
 - Confirmation, recovery, and email changes depend on accessible email delivery; production delivery remains undecided. No institutional email access or OLFU integration is assumed.
 - During technical planning, verify how session invalidation is enforced across application and data-access boundaries; do not assume either boundary rejects invalidated sessions without evidence.
 - The ratified constitution and repository architecture constraints govern later planning; the architecture document is labelled proposed. Reporting, blocking, and moderation remain prerequisites for a real-user pilot, not deliverables here.
 - Foundation Hardening records an approved scope revision and historical checkpoint and CI evidence in `specs/001-development-foundation-hardening/tasks.md`. Local infrastructure health was observed, but no end-to-end authentication was tested. Historical results do not verify this feature or the current environment.
 - Owner review of this specification and clarification decisions precedes planning; the owner conditionally approved the technical architecture. The task list must be reviewed before production implementation, and the plan's security feasibility go/no-go remains mandatory.
+
+### Owner-approved internal Auth Core milestone
+
+The owner approved a smaller internal merge milestone, not acceptance of the full feature. Auth Core includes registration, email confirmation and resend, sign-in and current-session sign-out, session continuity and authorization, password recovery/reset, caller-bound account information, and reauthenticated permanent account deletion. All technical requirements for these flows remain mandatory, including fail-closed denial, actual provider/application evidence, privacy, and browser accessibility. Valid recovery must still end all pre-existing sessions. Actual hard deletion still requires trusted current-password verification, explicit confirmation, and denial of prior sessions and credentials.
+
+Only signed-in password change in Account settings (FR-014) and signed-in email change (FR-015) are deferred, not passed. This extends only to their portions of FR-008 and SC-007, SC-008, and the associated settings scenarios and tasks. Keep the controls and mutation endpoints unavailable in the ordinary application. The email-change callback must remain inactive, with a safe sign-in fallback rather than any provider operation. Test-only seams do not constitute exposure or acceptance. Password recovery/reset and registration email confirmation are not deferred.
+
+Complete the retained technical acceptance on the merge candidate before any internal merge. The settings work is tracked in [T062](tasks.md#owner-approved-auth-core-scope-and-follow-up) and remains required, with its own supported-boundary evidence and review, before full Feature 002 acceptance or any real-user release. An Auth Core merge does not by itself satisfy another feature's prerequisite for accepted Feature 002; review that dependency separately with the owner. This decision does not authorize deployment, production changes, or real-user access.
 
 ## Success Criteria *(mandatory)*
 
@@ -190,8 +200,12 @@ A user navigates authentication and account screens on mobile or desktop using a
 - **SC-004**: In the acceptance matrix, 100% of tested unauthenticated, expired-session, cross-user, and email-only student-restricted attempts are denied without protected information being returned.
 - **SC-005**: At 320 and 1440 CSS pixel widths, all primary flows are operable without horizontal scrolling; all controls can be reached and operated by keyboard with visible focus.
 - **SC-006**: At least 4 of 5 participants identify the next action after failed sign-in or expired recovery, and at least 4 of 5 rate the experience understandable.
-- **SC-007**: In the acceptance matrix, password change and account deletion succeed only after their required reauthentication and confirmation; the account interface requests current-password reauthentication before email changes. Tested missing or failed reauthentication, missing confirmation, cancelled deletion and invalid email confirmations do not change effective account information through the application. All tested prior sessions and credentials are denied after completed deletion.
-- **SC-008**: Using disposable local accounts, verify both native email confirmations are required, the existing address stays effective until completion, and expired, invalid and consumed links are rejected. Record actual provider session and device behavior without asserting an unverified all-session or cross-device guarantee. If native behavior cannot meet the revised security and user-experience requirements, defer the interface for owner review.
+- **SC-007**: In the acceptance matrix, password change and account deletion succeed only after their required reauthentication and confirmation; the account interface requests current-password reauthentication before email changes. Tested missing or failed reauthentication, missing confirmation, cancelled deletion and invalid email confirmations do not change effective account information through the application. All tested prior sessions and credentials are denied after completed deletion. For Auth Core, the deletion, reauthentication, explicit confirmation, cancellation, and prior-access requirements for deletion still apply in full; only checks specific to signed-in password or email change are deferred.
+- **SC-008**: Using disposable accounts in the approved hosted development environment, verify both native email confirmations are required, the existing address stays effective until completion, and expired, invalid and consumed links are rejected. Record actual provider session and device behavior without asserting an unverified all-session or cross-device guarantee. If native behavior cannot meet the revised security and user-experience requirements, defer the interface for owner review. Deferred, not passed, for Auth Core; both confirmation orders and the remaining native behavior checks are required for full Feature 002.
+
+### Owner-approved usability timing (2026-12-19)
+
+Complete the website before bringing in real users. The moderated portions of SC-001, SC-002, SC-003, and SC-006 are deferred to pre-pilot, before any real-user access. They are not run or passed, and their participant counts and thresholds are unchanged. This deferral does not block the internal Auth Core merge after its retained technical acceptance, nor does the study deferral waive any technical criterion, including the negative recovery cases in SC-003.
 
 ### Approved scope revision
 

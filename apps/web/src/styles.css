@@ -148,12 +148,10 @@
 }
 
 html {
-  min-width: 320px;
   min-height: 100%;
   scroll-behavior: smooth;
 }
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
 }
@@ -170,7 +168,10 @@ a {
 .auth-shell {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: minmax(350px, 0.92fr) minmax(500px, 1.08fr);
+  /* Cap each track minimum by its share of the usable container width. */
+  grid-template-columns:
+    minmax(min(350px, 41%), 0.92fr)
+    minmax(min(500px, 59%), 1.08fr);
   background: var(--fatimania-paper);
 }
 .auth-story {
@@ -408,7 +409,7 @@ a {
   width: 100%;
   min-height: 49px;
   padding: 0 14px;
-  border: 1px solid #d8d5ce;
+  border: 1px solid var(--fatimania-muted);
   border-radius: 8px;
   color: var(--fatimania-ink);
   background: var(--fatimania-white);
@@ -420,12 +421,12 @@ a {
 }
 .auth-field input:hover,
 .account-field input:not([type='checkbox']):hover {
-  border-color: #aeb7c4;
+  border-color: var(--fatimania-blue);
 }
 .auth-field input:focus-visible,
 .account-field input:not([type='checkbox']):focus-visible {
   border-color: var(--fatimania-blue);
-  outline: 3px solid rgb(49 95 167 / 19%);
+  outline: 3px solid var(--fatimania-blue);
   outline-offset: 1px;
 }
 .auth-button {
@@ -455,8 +456,11 @@ a {
 .auth-button:focus-visible,
 .auth-link:focus-visible,
 .auth-wordmark:focus-visible {
-  outline: 3px solid #d2ad62;
+  outline: 3px solid var(--fatimania-blue);
   outline-offset: 3px;
+}
+.auth-wordmark:focus-visible {
+  outline-color: var(--fatimania-gold);
 }
 .auth-button:disabled {
   cursor: wait;
@@ -502,7 +506,7 @@ a {
   font-size: 14px;
   line-height: 1.55;
 }
-.auth-message[role='status'] {
+.auth-message[role='status']:not(.auth-message-error) {
   border-color: #c8d7c9;
   color: #295638;
   background: #f1f7f1;
@@ -516,7 +520,7 @@ a {
 .auth-legal-note {
   width: min(100%, 410px);
   margin: 32px 0 0;
-  color: #747d89;
+  color: var(--fatimania-muted);
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
@@ -542,10 +546,6 @@ a {
 .account-page {
   display: grid;
   gap: 26px;
-}
-.account-signout {
-  width: min(100% - 48px, 410px);
-  margin: 0 auto 36px;
 }
 .auth-config-error {
   grid-template-columns: 1fr;
@@ -603,7 +603,8 @@ a {
 .account-page .auth-message {
   margin-top: 12px;
 }
-@media (max-width: 820px) {
+/* Stack the layout by the combined minimum width of the two desktop tracks. */
+@media (max-width: 850px) {
   .auth-shell {
     grid-template-columns: 1fr;
   }
