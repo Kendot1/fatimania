@@ -44,7 +44,8 @@ export function Register({ client }: { client: SupabaseClient }) {
   }
   return (
     <AuthLayout
-      title="Join your community"
+      title="Create account"
+      heading="Join your community"
       description="Create your account to start finding collaborators. We’ll send an email to confirm your address."
     >
       <form onSubmit={submit} className="auth-form">

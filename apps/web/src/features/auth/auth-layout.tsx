@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 type AuthLayoutProps = {
   title: string
@@ -15,6 +15,14 @@ export function AuthLayout({
   compact = false,
   children,
 }: AuthLayoutProps) {
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = `${title} | Fatimania`
+    return () => {
+      document.title = previousTitle
+    }
+  }, [title])
+
   return (
     <div className="auth-shell">
       <a className="auth-skip-link" href="#auth-content">
