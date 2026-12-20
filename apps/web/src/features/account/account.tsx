@@ -10,6 +10,9 @@ import {
 import { AuthLayout } from '../auth/auth-layout'
 
 type AccountInfo = { email: string; emailConfirmed: boolean }
+type AccountDetails =
+  | { state: 'ready'; account: AccountInfo }
+  | { state: 'failed' | 'needs-sign-in' }
 type ResultState = 'idle' | 'pending' | 'accepted' | 'unknown' | 'failed'
 
 async function accountRequest(
@@ -60,8 +63,7 @@ export function Account({
 }) {
   const [accountResult, setAccountResult] = useState<{
     token: string
-    account: AccountInfo | null
-    error: boolean
+    details: AccountDetails
   } | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
@@ -77,32 +79,28 @@ export function Account({
     }
   }, [])
   const deletionBlocked = deleteState !== 'idle' && deleteState !== 'failed'
-  const account =
-    accountResult?.token === session.access_token ? accountResult.account : null
-  const loadError =
-    accountResult?.token === session.access_token && accountResult.error
-  const loading = accountResult?.token !== session.access_token
+  const details =
+    accountResult?.token === session.access_token ? accountResult.details : null
   useEffect(() => {
     let active = true
-    void accountRequest(session, 'GET')
-      .then(async (response) => {
-        if (!response.ok) throw new Error('load')
-        const value = (await response.json()) as AccountInfo
-        if (active)
-          setAccountResult({
-            token: session.access_token,
-            account: value,
-            error: false,
-          })
-      })
-      .catch(() => {
-        if (active)
-          setAccountResult({
-            token: session.access_token,
-            account: null,
-            error: true,
-          })
-      })
+    async function loadAccount() {
+      let result: AccountDetails
+      try {
+        const response = await accountRequest(session, 'GET')
+        if (response.status === 401) result = { state: 'needs-sign-in' }
+        else if (!response.ok) result = { state: 'failed' }
+        else
+          result = {
+            state: 'ready',
+            account: (await response.json()) as AccountInfo,
+          }
+      } catch {
+        result = { state: 'failed' }
+      }
+      if (active)
+        setAccountResult({ token: session.access_token, details: result })
+    }
+    void loadAccount()
     return () => {
       active = false
     }
@@ -150,12 +148,18 @@ export function Account({
           <h2 id="account-details" ref={detailsHeading} tabIndex={-1}>
             Account details
           </h2>
-          {loading && (
+          {!details && (
             <div className="auth-message" role="status">
               Loading account…
             </div>
           )}
-          {loadError && (
+          {details?.state === 'needs-sign-in' && (
+            <div className="auth-message" role="alert">
+              This session can’t access your account. Sign out, then sign in
+              again.
+            </div>
+          )}
+          {details?.state === 'failed' && (
             <>
               <div className="auth-message" role="alert">
                 We couldn’t load your account details.
@@ -169,12 +173,12 @@ export function Account({
               </button>
             </>
           )}
-          {account && (
+          {details?.state === 'ready' && (
             <>
-              <p className="account-email">Email: {account.email}</p>
+              <p className="account-email">Email: {details.account.email}</p>
               <p>
                 Email confirmation:{' '}
-                {account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
+                {details.account.emailConfirmed ? 'Confirmed' : 'Not confirmed'}
               </p>
             </>
           )}

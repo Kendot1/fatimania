@@ -4,9 +4,10 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
-import type { Session } from '@supabase/supabase-js'
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 const sdk = vi.hoisted(() => ({
@@ -29,10 +30,7 @@ const second = {
 } as Session
 
 let App: typeof import('./App').default
-let receiveSession: (
-  event: 'SIGNED_IN' | 'SIGNED_OUT',
-  session: Session | null,
-) => void
+let receiveSession: (event: AuthChangeEvent, session: Session | null) => void
 
 beforeAll(async () => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://account-switch.invalid')
@@ -455,4 +453,66 @@ it('offers sign-out in the single main landmark before the destructive form', as
     [{ scope: 'local' }],
     [{ scope: 'local' }],
   ])
+})
+
+it('guides a rejected Account session back to sign-in without signing out automatically', async () => {
+  const requests = vi
+    .fn()
+    .mockResolvedValue(
+      Response.json({ error: 'Unauthorized' }, { status: 401 }),
+    )
+  vi.stubGlobal('fetch', requests)
+  sdk.signOut.mockImplementationOnce(async () => {
+    signOutLocally()
+    return { error: null }
+  })
+  render(<App />)
+
+  const details = await screen.findByRole('region', { name: 'Account details' })
+  expect((await within(details).findByRole('alert')).textContent).toBe(
+    'This session can’t access your account. Sign out, then sign in again.',
+  )
+  expect(
+    within(details).queryByRole('button', { name: 'Retry account details' }),
+  ).toBeNull()
+  expect(within(details).queryByText(/Email:/)).toBeNull()
+  expect(sdk.signOut).not.toHaveBeenCalled()
+  expect(window.location.pathname).toBe('/account')
+  expect(requests.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+    ['/api/v1/account', 'GET'],
+  ])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+  expect(sdk.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+  expect(window.location.pathname).toBe('/sign-in')
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+})
+
+it('does not apply an old Account read denial after the current session refreshes', async () => {
+  let finish!: (response: Response) => void
+  const requests = vi
+    .fn()
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ email: 'first@example.test', emailConfirmed: true }),
+    )
+  vi.stubGlobal('fetch', requests)
+  render(<App />)
+  await waitFor(() => expect(requests).toHaveBeenCalledOnce())
+
+  const refreshed = { ...first, access_token: 'fixture-session-refresh' }
+  act(() => receiveSession('TOKEN_REFRESHED', refreshed))
+  await screen.findByText('Email: first@example.test')
+  await act(async () => {
+    finish(Response.json({ error: 'Unauthorized' }, { status: 401 }))
+  })
+
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('Email: first@example.test')).toBeTruthy()
+  expect(sdk.signOut).not.toHaveBeenCalled()
 })

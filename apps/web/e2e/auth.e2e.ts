@@ -462,6 +462,70 @@ for (const viewport of [mobile, desktop]) {
   )
 }
 
+for (const viewport of [mobile, desktop]) {
+  test(
+    'a denied Account session offers keyboard sign-out at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page, request }) => {
+      await page.setViewportSize(viewport)
+      const logoutScopes: Array<string | null> = []
+      page.on('request', (call) => {
+        const url = new URL(call.url())
+        if (url.origin === origin && url.pathname === '/auth/v1/logout')
+          logoutScopes.push(url.searchParams.get('scope'))
+      })
+
+      await page.goto('/sign-in')
+      await signIn(page, recoveryAddress, initialPassword)
+      const main = page.getByRole('main')
+      const accountEmail = main.getByText('Email: ' + recoveryAddress, {
+        exact: true,
+      })
+      await expect(accountEmail).toBeVisible()
+
+      // End the session in the loopback fixture only, leaving the browser’s
+      // local session intact so the real Hono Account read must deny it.
+      expect((await request.post('/__qa/reset')).ok()).toBe(true)
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url() === origin + '/api/v1/account' &&
+            response.request().method() === 'GET' &&
+            response.status() === 401,
+        ),
+        page.reload(),
+      ])
+      await expect(main.getByRole('alert')).toHaveText(
+        'This session can’t access your account. Sign out, then sign in again.',
+      )
+      await expect(accountEmail).toHaveCount(0)
+      await expect(
+        main.getByRole('button', { name: 'Retry account details' }),
+      ).toHaveCount(0)
+      await expect(page).toHaveURL(origin + '/account')
+      await expectNoOverflow(page)
+      expect(logoutScopes).toEqual([])
+
+      await page.getByRole('link', { name: 'Skip to main content' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(main).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('button', { name: 'Sign out' }),
+        main,
+      )
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(origin + '/sign-in')
+      await expect.poll(() => logoutScopes).toEqual(['local'])
+
+      await signIn(page, recoveryAddress, initialPassword)
+      await expect(accountEmail).toBeVisible()
+      await expect(main.getByRole('alert')).toHaveCount(0)
+    },
+  )
+}
+
 test('ordinary recovery changes only the synthetic account password', async ({
   page,
   request,
