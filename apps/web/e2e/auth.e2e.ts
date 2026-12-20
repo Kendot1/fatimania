@@ -352,13 +352,50 @@ test('ordinary recovery changes only the synthetic account password', async ({
   request,
 }) => {
   await page.setViewportSize(desktop)
-  let passwordUpdates = 0
+  let pkceExchanges = 0
+  const jwksResponses: number[] = []
+  const passwordUpdates: Array<{
+    fields: string[]
+    usesNullPkceMetadata: boolean
+    sendsReplacementPassword: boolean
+  } | null> = []
   page.on('request', (call) => {
+    const url = new URL(call.url())
+    if (url.origin !== origin) return
     if (
-      call.method() === 'PUT' &&
-      new URL(call.url()).pathname === '/auth/v1/user'
+      call.method() === 'POST' &&
+      url.pathname === '/auth/v1/token' &&
+      url.searchParams.get('grant_type') === 'pkce'
     )
-      passwordUpdates++
+      pkceExchanges++
+    if (call.method() === 'PUT' && url.pathname === '/auth/v1/user') {
+      let parsed: unknown
+      try {
+        parsed = call.postDataJSON()
+      } catch {
+        passwordUpdates.push(null)
+        return
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        passwordUpdates.push(null)
+        return
+      }
+      const body = parsed as Record<string, unknown>
+      // Report only field names and booleans, not any request values.
+      passwordUpdates.push({
+        fields: Object.keys(body).sort(),
+        usesNullPkceMetadata:
+          body.code_challenge === null && body.code_challenge_method === null,
+        sendsReplacementPassword: body.password === replacementPassword,
+      })
+    }
+  })
+  page.on('response', (response) => {
+    if (
+      response.url() === origin + '/auth/v1/.well-known/jwks.json' &&
+      response.request().method() === 'GET'
+    )
+      jwksResponses.push(response.status())
   })
   const passwordInputs = page.locator('input[type="password"]')
   const setPassword = page.getByRole('button', {
@@ -377,12 +414,33 @@ test('ordinary recovery changes only the synthetic account password', async ({
     exchange: 0,
     update: 0,
   })
-  expect(passwordUpdates).toBe(0)
+  expect(pkceExchanges).toBe(0)
+  expect(passwordUpdates).toHaveLength(0)
   await page.getByRole('link', { name: 'Request a new recovery link' }).click()
   await page.getByLabel('Email').fill(recoveryAddress)
   await page.getByRole('button', { name: 'Request recovery' }).press('Enter')
   await expect(page.getByRole('status')).toContainText('a message may be sent')
-  await page.goto('/__qa/open-mail/recovery')
+  // Observe the direct fake verification request, not an intercepted redirect.
+  const fakeVerify = origin + '/__qa/open-mail/recovery'
+  const [firstHop] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url() === fakeVerify && response.request().method() === 'GET',
+    ),
+    page.goto(fakeVerify),
+  ])
+  expect(firstHop.status()).toBe(302)
+  const callback = URL.parse(
+    (await firstHop.headerValue('location')) ?? '',
+    origin,
+  )
+  expect({
+    isLocalReset:
+      callback?.origin === origin && callback.pathname === '/reset-password',
+    codes: callback?.searchParams.getAll('code').length,
+    flowIds: callback?.searchParams.getAll('sb_flow_id').length,
+  }).toEqual({ isLocalReset: true, codes: 1, flowIds: 1 })
+  // Require a clean address before any password can be entered.
   await expect(page).toHaveURL(origin + '/reset-password')
   await expectNoOverflow(page)
   // A containing section is labelled "Choose a new password"; fill only the
@@ -391,6 +449,22 @@ test('ordinary recovery changes only the synthetic account password', async ({
     page.getByLabel('New password', { exact: true }),
   )
   await expect(replacement).toHaveCount(1)
+  await replacement.fill('elevenchars')
+  await setPassword.press('Enter')
+  await expect(page.getByRole('alert')).toContainText(
+    'Enter at least 12 characters',
+  )
+  await expect(replacement).toHaveAccessibleDescription(
+    /Enter at least 12 characters/,
+  )
+  expect(pkceExchanges).toBe(0)
+  expect(passwordUpdates).toHaveLength(0)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 1,
+    exchange: 0,
+    update: 0,
+  })
+
   await replacement.fill(replacementPassword)
   await setPassword.press('Enter')
   await expect(page.getByRole('status')).toHaveText(
@@ -402,7 +476,15 @@ test('ordinary recovery changes only the synthetic account password', async ({
     update: 1,
     logout: 1,
   })
-  expect(passwordUpdates).toBe(1)
+  expect(pkceExchanges).toBe(1)
+  expect(jwksResponses).toEqual([200])
+  expect(passwordUpdates).toEqual([
+    {
+      fields: ['code_challenge', 'code_challenge_method', 'password'],
+      usesNullPkceMetadata: true,
+      sendsReplacementPassword: true,
+    },
+  ])
   await page.getByRole('link', { name: 'Sign in', exact: true }).click()
   await signIn(page, recoveryAddress, initialPassword)
   await expect(page.getByRole('alert')).toContainText('Unable to sign in')
