@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthLayout } from './auth-layout'
 
 const resendEmailError = 'Enter a valid email address first.'
@@ -13,10 +13,12 @@ export function SignIn({
   client,
   signupClient,
   onSignedIn,
+  accountDeleted = false,
 }: {
   client: SupabaseClient
   signupClient: SupabaseClient
   onSignedIn?: () => void
+  accountDeleted?: boolean
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,6 +28,10 @@ export function SignIn({
   const inFlight = useRef(false)
   const invalidEmail = message === resendEmailError
   const pendingText = pending ? pendingLabels[pending] : ''
+  const deletionStatus = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (accountDeleted) deletionStatus.current?.focus()
+  }, [accountDeleted])
 
   function updatePending(action: PendingAction | null) {
     inFlight.current = action !== null
@@ -85,9 +91,23 @@ export function SignIn({
   return (
     <AuthLayout
       title="Sign in to Fatimania"
-      description="Welcome back. Sign in to pick up where you left off."
+      description={
+        accountDeleted
+          ? 'You’re signed out. You can sign in with another account.'
+          : 'Welcome back. Sign in to pick up where you left off.'
+      }
     >
       <form onSubmit={submit} className="auth-form">
+        {accountDeleted && (
+          <p
+            ref={deletionStatus}
+            className="auth-message"
+            role="status"
+            tabIndex={-1}
+          >
+            Your account was permanently deleted.
+          </p>
+        )}
         <label className="auth-field">
           Email
           <input

@@ -150,8 +150,8 @@ async function startDeletion() {
   await screen.findByText('Email: first@example.test')
   fillDeletionForm()
   fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }))
-  return async () => {
-    await act(async () => finish(new Response(null, { status: 204 })))
+  return async (status = 204) => {
+    await act(async () => finish(new Response(null, { status })))
   }
 }
 
@@ -247,6 +247,176 @@ it('signs out and returns to sign-in after deletion for the unchanged owner', as
   expect(window.location.pathname).toBe('/sign-in')
 })
 
+const deletionNotice = 'Your account was permanently deleted.'
+
+function signOutLocally() {
+  sdk.getSession.mockResolvedValue({ data: { session: null }, error: null })
+  receiveSession('SIGNED_OUT', null)
+}
+
+function moveTo(path: string) {
+  act(() => {
+    window.history.pushState(null, '', path)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+}
+
+it.each(['hard reload', 'browser back', 'restored page'] as const)(
+  'announces confirmed deletion on sign-in before remote sign-out, without replay after %s',
+  async (nextVisit) => {
+    const finish = await startDeletion()
+    let finishLogout!: (value: { error: Error }) => void
+    sdk.signOut.mockImplementationOnce(() => {
+      signOutLocally()
+      receiveSession('SIGNED_OUT', null)
+      return new Promise((resolve) => {
+        finishLogout = resolve
+      })
+    })
+
+    await finish()
+    await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+    expect(sdk.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+    expect(
+      window.location.pathname + window.location.search + window.location.hash,
+    ).toBe('/sign-in')
+    const notice = screen.getByText(deletionNotice)
+    expect(notice.getAttribute('role')).toBe('status')
+    expect(document.activeElement).toBe(notice)
+    expect(window.history.state?.usr ?? null).toBeNull()
+    expect(screen.queryByText('Email: first@example.test')).toBeNull()
+
+    await act(async () => finishLogout({ error: new Error('fixture outage') }))
+    expect(screen.getByText(deletionNotice)).toBeTruthy()
+    expect(screen.queryByText('fixture outage')).toBeNull()
+
+    if (nextVisit === 'hard reload') {
+      cleanup()
+      render(<App />)
+    } else if (nextVisit === 'browser back') {
+      moveTo('/forgot-password')
+      await screen.findByRole('heading', { name: 'Recover your password' })
+      await act(async () => {
+        const popped = new Promise<void>((resolve) =>
+          window.addEventListener('popstate', () => resolve(), { once: true }),
+        )
+        window.history.back()
+        await popped
+      })
+    } else {
+      act(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        )
+      })
+    }
+    await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+    expect(screen.queryByText(deletionNotice)).toBeNull()
+  },
+)
+
+it('invalidates a visible deletion notice when a new account signs in and out before React re-renders', async () => {
+  const finish = await startDeletion()
+  sdk.signOut.mockImplementationOnce(async () => {
+    signOutLocally()
+    return { error: null }
+  })
+  await finish()
+  const signIn = await screen.findByRole('heading', {
+    name: 'Sign in to Fatimania',
+  })
+  expect(screen.getByText(deletionNotice)).toBeTruthy()
+
+  act(() => {
+    receiveSession('SIGNED_IN', second)
+    signOutLocally()
+  })
+
+  // React can render just the final signed-out snapshot on the existing route.
+  expect(screen.getByRole('heading', { name: 'Sign in to Fatimania' })).toBe(
+    signIn,
+  )
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+  act(signOutLocally)
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+})
+
+it('discards a pending deletion notice on an intervening SDK owner switch, before React renders it', async () => {
+  const finish = await startDeletion()
+  let completeLogout!: (result: { error: null }) => void
+  sdk.signOut.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        completeLogout = resolve
+      }),
+  )
+  await finish()
+  expect(sdk.signOut).toHaveBeenCalledOnce()
+  expect(window.location.pathname).toBe('/account')
+
+  act(() => {
+    receiveSession('SIGNED_IN', second)
+    signOutLocally()
+  })
+  await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+  await act(async () => completeLogout({ error: null }))
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+})
+
+it('drops the pending deletion receipt when the original Account view is abandoned', async () => {
+  const finish = await startDeletion()
+  let completeLogout!: (result: { error: null }) => void
+  sdk.signOut.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        completeLogout = resolve
+      }),
+  )
+  await finish()
+  expect(sdk.signOut).toHaveBeenCalledOnce()
+
+  moveTo('/forgot-password')
+  await screen.findByRole('heading', { name: 'Recover your password' })
+  moveTo('/account')
+  await screen.findByText('Email: first@example.test')
+  act(signOutLocally)
+
+  await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+  await act(async () => completeLogout({ error: null }))
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+})
+
+it('does not reserve a success notice for a later sign-out if local deletion cleanup fails', async () => {
+  const finish = await startDeletion()
+  sdk.signOut.mockResolvedValueOnce({
+    error: new Error('fixture local failure'),
+  })
+
+  await finish()
+  expect(window.location.pathname).toBe('/account')
+  expect(screen.getByRole('status').textContent).toContain(
+    'Account deletion confirmed.',
+  )
+  act(signOutLocally)
+  await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+  expect(screen.queryByText(deletionNotice)).toBeNull()
+})
+
+it.each([200, 400, 500])(
+  'does not hand off a deletion confirmation from response %i',
+  async (status) => {
+    const finish = await startDeletion()
+    await finish(status)
+    expect(sdk.signOut).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toBeTruthy()
+    act(signOutLocally)
+    await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
+    expect(screen.queryByText(deletionNotice)).toBeNull()
+  },
+)
+
 it('offers sign-out in the single main landmark before the destructive form', async () => {
   fixtureFetch()
   sdk.signOut
@@ -280,6 +450,7 @@ it('offers sign-out in the single main landmark before the destructive form', as
   expect(window.location.pathname).toBe('/sign-in')
   expect(screen.getAllByRole('main')).toHaveLength(1)
   expect(screen.queryByText('Email: first@example.test')).toBeNull()
+  expect(screen.queryByText(deletionNotice)).toBeNull()
   expect(sdk.signOut.mock.calls).toEqual([
     [{ scope: 'local' }],
     [{ scope: 'local' }],

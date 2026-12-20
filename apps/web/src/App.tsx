@@ -1,10 +1,18 @@
-import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
+  useMatch,
   useNavigate,
 } from 'react-router'
 import { createEmailLinkClients } from './features/auth/email-link'
@@ -54,11 +62,14 @@ function ProtectedAccount() {
   const auth = useAuth()
   const navigate = useNavigate()
   const displayedOwner = useRef<string | null>(null)
+  const cancelDeletionNotice = useRef<(() => void) | null>(null)
   const ownerId = auth.session?.user.id ?? null
   useLayoutEffect(() => {
     displayedOwner.current = ownerId
     return () => {
       displayedOwner.current = null
+      cancelDeletionNotice.current?.()
+      cancelDeletionNotice.current = null
     }
   }, [ownerId])
 
@@ -73,13 +84,19 @@ function ProtectedAccount() {
         displayedOwner.current !== deletedOwner
       )
         return
-      const { error: signOutError } = await auth.client.auth.signOut({
-        scope: 'local',
-      })
-      if (!signOutError && displayedOwner.current === deletedOwner)
-        navigate('/sign-in', { replace: true })
+      const cancel = auth.armDeletionNotice(deletedOwner)
+      if (!cancel) return
+      cancelDeletionNotice.current = cancel
+      try {
+        // The SDK publishes SIGNED_OUT before its remote logout completes.
+        await auth.client.auth.signOut({ scope: 'local' })
+      } finally {
+        cancel()
+        if (cancelDeletionNotice.current === cancel)
+          cancelDeletionNotice.current = null
+      }
     } catch {
-      // Do not affect another session when the current owner can't be confirmed.
+      // Keep the in-page confirmation when we can't complete local sign-out.
     }
   }
 
@@ -110,6 +127,20 @@ function ProtectedAccount() {
 function SignInPage({ signupClient }: { signupClient: SupabaseClient }) {
   const auth = useAuth()
   const navigate = useNavigate()
+  // Keep the one-shot message only for this visit, never in browser history.
+  const [receiptGeneration, setReceiptGeneration] = useState(
+    auth.deletionNotice ? auth.authenticationGeneration : null,
+  )
+  const accountDeleted = receiptGeneration === auth.authenticationGeneration
+  useEffect(() => {
+    if (!accountDeleted) return
+    function clearRestoredNotice(event: PageTransitionEvent) {
+      if (event.persisted) setReceiptGeneration(null)
+    }
+    // A restored document can retain React state after a full-page link.
+    window.addEventListener('pageshow', clearRestoredNotice)
+    return () => window.removeEventListener('pageshow', clearRestoredNotice)
+  }, [accountDeleted])
   if (auth.status === 'initializing')
     return (
       <main role="status" className="auth-shell">
@@ -129,6 +160,7 @@ function SignInPage({ signupClient }: { signupClient: SupabaseClient }) {
     <SignIn
       client={auth.client}
       signupClient={signupClient}
+      accountDeleted={accountDeleted}
       onSignedIn={() =>
         navigate(
           safeRedirect(new URLSearchParams(window.location.search).get('next')),
@@ -144,6 +176,14 @@ function RoutesView({
 }: {
   emailClients: ReturnType<typeof createEmailLinkClients>
 }) {
+  const { deletionNotice, clearDeletionNotice } = useAuth()
+  const onAccount = useMatch('/account') !== null
+  useEffect(() => {
+    // Account needs the handoff for its redirect. The next route consumes it
+    // if it is Sign in, or discards it if the visitor went elsewhere.
+    if (deletionNotice && !onAccount) clearDeletionNotice()
+  }, [deletionNotice, onAccount, clearDeletionNotice])
+
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/sign-in" replace />} />
