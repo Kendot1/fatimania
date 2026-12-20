@@ -99,6 +99,11 @@ it('identifies a pending resend without implying sign-in or hiding a failed outc
     fireEvent.submit(signInButton.form!)
   })
 
+  const email = screen.getByLabelText('Email') as HTMLInputElement
+  const password = screen.getByLabelText('Password') as HTMLInputElement
+  expect(email.readOnly).toBe(true)
+  expect(password.readOnly).toBe(false)
+  fireEvent.change(password, { target: { value: 'typed during resend' } })
   expect(resendButton.textContent).toBe('Requesting confirmation…')
   expect(signInButton.textContent).toBe('Sign in')
   expect(screen.getByRole('status')).toBe(status)
@@ -124,6 +129,8 @@ it('identifies a pending resend without implying sign-in or hiding a failed outc
   expect(resendButton.disabled).toBe(false)
   expect(signInButton.disabled).toBe(false)
   expect(resendButton.textContent).toBe('Resend confirmation')
+  expect(email.readOnly).toBe(false)
+  expect(password.value).toBe('typed during resend')
 })
 
 it('identifies sign-in progress and prevents duplicate or overlapping requests before disabled buttons render', async () => {
@@ -158,6 +165,9 @@ it('identifies sign-in progress and prevents duplicate or overlapping requests b
     resendButton.click()
   })
 
+  const email = screen.getByLabelText('Email') as HTMLInputElement
+  expect(email.readOnly).toBe(true)
+  expect(password.readOnly).toBe(true)
   expect(signInWithPassword).toHaveBeenCalledOnce()
   expect(signInWithPassword).toHaveBeenCalledWith({
     email: 'person@example.test',
@@ -173,6 +183,8 @@ it('identifies sign-in progress and prevents duplicate or overlapping requests b
   await act(async () => finish({ error: null }))
 
   expect(onSignedIn).toHaveBeenCalledOnce()
+  expect(email.readOnly).toBe(false)
+  expect(password.readOnly).toBe(false)
   expect(password.value).toBe('')
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('status').textContent).toBe('')

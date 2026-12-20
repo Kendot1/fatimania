@@ -116,6 +116,7 @@ export function SignIn({
             spellCheck={false}
             required
             autoComplete="email"
+            readOnly={pending !== null}
             aria-invalid={invalidEmail || undefined}
             aria-describedby={invalidEmail ? 'resend-email-error' : undefined}
             value={email}
@@ -132,6 +133,7 @@ export function SignIn({
             name="password"
             required
             autoComplete="current-password"
+            readOnly={pending === 'sign-in'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
