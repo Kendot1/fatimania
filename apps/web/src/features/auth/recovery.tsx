@@ -10,11 +10,13 @@ import { AuthLayout } from './auth-layout'
 export function ForgotPassword({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState('')
+  const [acknowledgedEmail, setAcknowledgedEmail] = useState<string | null>(
+    null,
+  )
   async function submit(event: FormEvent) {
     event.preventDefault()
     setPending(true)
-    setMessage('')
+    setAcknowledgedEmail(null)
     try {
       const { error } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
@@ -23,9 +25,7 @@ export function ForgotPassword({ client }: { client: SupabaseClient }) {
     } catch {
       /* Do not reveal account existence. */
     }
-    setMessage(
-      'If recovery is available, a message may be sent. Check your email or try again later.',
-    )
+    setAcknowledgedEmail(email)
     setPending(false)
   }
   return (
@@ -43,15 +43,19 @@ export function ForgotPassword({ client }: { client: SupabaseClient }) {
             required
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              setAcknowledgedEmail(null)
+            }}
           />
         </label>
         <button className="auth-button" disabled={pending} type="submit">
           {pending ? 'Please wait…' : 'Request recovery'}
         </button>
-        {message && (
+        {acknowledgedEmail === email && (
           <p className="auth-message" role="status">
-            {message}
+            If recovery is available, a message may be sent. Check your email or
+            try again later.
           </p>
         )}
       </form>
