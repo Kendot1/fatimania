@@ -59,7 +59,7 @@ it('associates the Unicode password-length error with the registration password'
   )
 })
 
-it('associates the resend-confirmation validation error only with Email', async () => {
+it('focuses Email with its error after each invalid confirmation resend', async () => {
   const signInWithPassword = vi.fn()
   const resend = vi.fn().mockResolvedValue({ error: null })
   const client = {
@@ -70,9 +70,23 @@ it('associates the resend-confirmation validation error only with Email', async 
   const password = screen.getByLabelText('Password')
   const submit = screen.getByRole('button', { name: 'Resend confirmation' })
 
-  fireEvent.click(submit)
-  expect(resend).not.toHaveBeenCalled()
-  expectFieldError(email, 'alert', 'Enter a valid email address first.')
+  const descriptionsAtFocus: Array<string | null> = []
+  email.addEventListener('focus', () => {
+    const id = email.getAttribute('aria-describedby')
+    descriptionsAtFocus.push(
+      (id && document.getElementById(id)?.textContent) || null,
+    )
+  })
+  const error = 'Enter a valid email address first.'
+  for (const value of ['', '', 'not-an-address']) {
+    if (value) fireEvent.change(email, { target: { value } })
+    submit.focus()
+    fireEvent.click(submit)
+    expect(document.activeElement).toBe(email)
+    expectFieldError(email, 'alert', error)
+    expect(resend).not.toHaveBeenCalled()
+  }
+  expect(descriptionsAtFocus).toEqual([error, error, error])
   expect(password.getAttribute('aria-invalid')).toBeNull()
 
   fireEvent.change(email, { target: { value: 'layout-fixture@example.test' } })
