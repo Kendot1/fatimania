@@ -82,3 +82,47 @@ it('does not report success when deletion response is lost', async () => {
   ).toBeTruthy()
   expect(onDeleted).not.toHaveBeenCalled()
 })
+
+const unreadableProfiles = [
+  {
+    label: 'string confirmation flag',
+    body: { email: 'fixture@example.test', emailConfirmed: 'false' },
+  },
+  { label: 'missing flag', body: { email: 'fixture@example.test' } },
+  { label: 'missing email', body: { emailConfirmed: false } },
+  { label: 'blank email', body: { email: ' ', emailConfirmed: true } },
+  { label: 'null body', body: null },
+  { label: 'array body', body: [] },
+]
+
+it.each(unreadableProfiles)(
+  'offers retry instead of displaying $label as account details',
+  async ({ body }) => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json(body))
+      .mockResolvedValueOnce(
+        Response.json({ email: 'valid@example.test', emailConfirmed: false }),
+      )
+
+    render(<Account session={session} onDeleted={onDeleted} />)
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'We couldn’t load your account details.',
+    )
+    expect(screen.queryByText(/^Email:/)).toBeNull()
+    expect(screen.queryByText(/^Email confirmation:/)).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry account details' }),
+    )
+    expect(await screen.findByText('Email: valid@example.test')).toBeTruthy()
+    expect(screen.getByText('Email confirmation: Not confirmed')).toBeTruthy()
+    expect(
+      fetchMock.mock.calls.map(([path, init]) => [path, init.method]),
+    ).toEqual([
+      ['/api/v1/account', 'GET'],
+      ['/api/v1/account', 'GET'],
+    ])
+    expect(onDeleted).not.toHaveBeenCalled()
+  },
+)
