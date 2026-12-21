@@ -35,6 +35,12 @@ Use strict Zod at request boundaries and explicit responses, not serialized reco
 
 Private continuations are bounded to 20 returned records, in stable newest-first order, and bound to the exact owner, collection and project where applicable. Reapply current filters before each page and do not include hidden totals or withheld identifiers in continuation metadata. Reject malformed, wrong-scope or ambiguous queries without revealing which other record or user exists. An exact `publishRef` lookup and `after` cannot be combined. `204` has no body.
 
+## First publication: confirm the audience rule
+
+Before the first insert for a publish intent, verify that the rule determining who may see the listing is the one the owner reviewed. If it materially changed, do not publish under the new rule. An otherwise authorized owner must see the new audience and explicitly confirm a fresh intent. If continuity cannot be proved, withhold the write.
+
+A `publishRef` used only to deduplicate requests, a 003 profile-preview revision and current 005 listing permission do not establish which audience rule the owner saw. A demonstrably fixed rule from review through write also satisfies this requirement. Membership and pair changes under the same rule still use current access checks; do not snapshot or expose the member list. This is a feasibility condition, not approval for a new endpoint, token or store.
+
 ## Denial, uncertainty and retry
 
 - **400** invalid syntax, shape, confirmation, query or campus. **401** absent or invalid live caller. **403** known participation denial for publish/discover/apply; no participation evidence in the response.
