@@ -211,6 +211,22 @@ for (const viewport of [mobile, desktop]) {
       )
       await page.keyboard.press('Shift+Tab')
       await expect(primary).toBeFocused()
+
+      // The resend control follows the two navigation links. Invalid input
+      // should return keyboard users directly to the field they must correct.
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('button', { name: 'Resend confirmation' }),
+        main,
+      )
+      await page.keyboard.press('Enter')
+      const email = main.getByLabel('Email')
+      await expectVisibleFocus(email, main)
+      await expect(email).toHaveAccessibleDescription(
+        'Enter a valid email address first.',
+      )
     },
   )
 }

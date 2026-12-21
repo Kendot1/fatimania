@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import { AuthLayout } from './auth-layout'
 
 const resendEmailError = 'Enter a valid email address first.'
@@ -26,7 +32,12 @@ export function SignIn({
   const [message, setMessage] = useState('')
   // Guard both operations before React renders the disabled controls.
   const inFlight = useRef(false)
+  const emailField = useRef<HTMLInputElement>(null)
   const invalidEmail = message === resendEmailError
+  useLayoutEffect(() => {
+    // Let the error and its field description commit before moving focus.
+    if (invalidEmail) emailField.current?.focus()
+  }, [invalidEmail])
   const pendingText = pending ? pendingLabels[pending] : ''
   const deletionStatus = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
@@ -65,7 +76,9 @@ export function SignIn({
   async function resend() {
     if (inFlight.current) return
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setMessage(resendEmailError)
+      if (invalidEmail)
+        emailField.current?.focus() // Repeated validation: the description already exists.
+      else setMessage(resendEmailError)
       return
     }
     updatePending('resend')
@@ -112,6 +125,7 @@ export function SignIn({
         <label className="auth-field">
           Email
           <input
+            ref={emailField}
             type="email"
             name="email"
             spellCheck={false}
