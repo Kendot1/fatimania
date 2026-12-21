@@ -100,7 +100,7 @@ it('identifies the app and the active account screen in the browser tab', async 
   const view = render(<App />)
   try {
     await screen.findByRole('heading', { name: 'Sign in to Fatimania' })
-    expect.soft(document.title).toBe('Sign in | Fatimania')
+    await waitFor(() => expect(document.title).toBe('Sign in | Fatimania'))
 
     for (const [path, heading, tabTitle] of [
       ['/register', 'Join your community', 'Create account | Fatimania'],
@@ -113,7 +113,7 @@ it('identifies the app and the active account screen in the browser tab', async 
       window.history.replaceState(null, '', path)
       fireEvent.popState(window)
       await screen.findByRole('heading', { name: heading })
-      expect.soft(document.title).toBe(tabTitle)
+      await waitFor(() => expect(document.title).toBe(tabTitle))
     }
     expect(request).not.toHaveBeenCalled()
   } finally {
