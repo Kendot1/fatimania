@@ -20,7 +20,7 @@ type Access = {
 type OwnerState = {
   access: Access
   profile: Profile | null
-  preview: { card: Card; revision: PreviewRevision } | null
+  preview: { card: Card; revision: PreviewRevision | null } | null
   visibility: 'off' | 'on' | 'suspended' | 'unknown'
 }
 type AttestationInput = { affirmed: boolean }
@@ -45,6 +45,10 @@ All actions use the live caller identity; no account IDs, grants, roles, eligibi
 Return 400 for invalid submitted shapes/campus, 401 for no live authenticated caller, 403 for known denied participation, 409 for stale preview approval or a missing/replaced saved draft revision, and 503 when required authority cannot be established. Return no directory data on denial, outage or disablement. A response may report owner visibility as unknown only when owner access itself is independently established.
 
 Proposed error boundary for review: when live caller and owner read are independently verified but eligibility is unavailable, return only that caller's successfully read draft and safe unavailable gate states; eligibility can never be true for an unavailable gate. If required caller authority or the data read cannot be established, return 503 without owner/directory data; known invalid sessions return 401. A known ineligible or disabled directory returns no list data. Never substitute an empty draft or confirmed off state for an unknown read.
+
+**Caller proof is not a school-mailbox result.** Preserve the confirmed-account boundary of Feature 002. Its generic 401 can also result when a provider 200 lacks a valid confirmed-subject shape; it is not independent proof of token revocation or a school-mailbox verdict. A confirmed ordinary caller outside the school allowlist may still read and preview their own draft, opt out, or confirm deletion at its current revision, but cannot edit, enable or browse. Without independently established caller authority return no protected payload; do not loosen 002 or infer owner access from an HTTP 200. T003 must establish the known-rejection versus indeterminate-authority distinction at both boundaries. The affected route stays closed if it cannot.
+
+**A readable card is not approval.** For a live owner with verified access to a saved draft, the private preview may show only the three card fields even when that owner cannot currently enable sharing. In that case return the card with `revision: null`; never mint an approval revision or accept null for enable. A verified absent draft has `preview: null`. If authorized access to the draft cannot be established, return no owner payload, not an empty preview. A current non-null revision still requires separate explicit opt-in and all live write-time checks.
 
 T002 engineering decision for this candidate: a live caller opting out with no saved draft gets 200 owner state with no profile or preview and verified `off`. Allocate no profile, consent or grant, and never reuse an earlier instance. Opt-out of an existing draft advances the consent-write generation even when already off. Confirmed explicit opt-out remains `off`; do not derive `suspended` merely from a nonzero generation. A previously shared card invalidated by known authority loss stays suspended until reviewed fresh consent; unresolved eligibility may be `unknown` for an independently live owner. Failure to establish the caller yields no owner data.
 
