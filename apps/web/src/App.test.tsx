@@ -123,3 +123,53 @@ it('identifies the app and the active account screen in the browser tab', async 
     window.history.replaceState(null, '', previousUrl)
   }
 })
+
+it.each(['while pending', 'after the reply'] as const)(
+  'does not acknowledge an unsubmitted recovery address edited %s',
+  async (when) => {
+    let reply!: (response: Response) => void
+    const first = new Promise<Response>((resolve) => {
+      reply = resolve
+    })
+    const request = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce(Response.json({}))
+    vi.stubGlobal('fetch', request)
+    window.history.replaceState(null, '', '/forgot-password')
+    render(<App />)
+    const email = await screen.findByLabelText('Email')
+    const submit = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Request recovery' }))
+    const edit = (value: string) =>
+      fireEvent.change(email, { target: { value } })
+    const postedEmails = () =>
+      request.mock.calls.map(([url, init]) => {
+        expect(new URL(String(url)).pathname).toBe('/auth/v1/recover')
+        expect(init?.method).toBe('POST')
+        return JSON.parse(String(init?.body)).email
+      })
+
+    edit('first@example.test')
+    submit()
+    await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    if (when === 'while pending') edit('corrected@example.test')
+    reply(Response.json({}))
+    await screen.findByRole('button', { name: 'Request recovery' })
+    if (when === 'after the reply') {
+      expect(screen.getByRole('status').textContent).toContain('may be sent')
+      edit('corrected@example.test')
+    }
+
+    expect(postedEmails()).toEqual(['first@example.test'])
+    expect(screen.queryByRole('status')).toBeNull()
+    submit()
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'If recovery is available, a message may be sent. Check your email or try again later.',
+    )
+    expect(postedEmails()).toEqual([
+      'first@example.test',
+      'corrected@example.test',
+    ])
+  },
+)
