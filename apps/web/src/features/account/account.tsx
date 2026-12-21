@@ -15,6 +15,21 @@ type AccountDetails =
   | { state: 'failed' | 'needs-sign-in' }
 type ResultState = 'idle' | 'pending' | 'accepted' | 'unknown' | 'failed'
 
+function accountInfo(value: unknown): AccountInfo | null {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !('email' in value) ||
+    typeof value.email !== 'string' ||
+    !value.email.trim() ||
+    !('emailConfirmed' in value) ||
+    typeof value.emailConfirmed !== 'boolean'
+  )
+    return null
+  return { email: value.email, emailConfirmed: value.emailConfirmed }
+}
+
 async function accountRequest(
   session: Session,
   method: 'GET' | 'DELETE',
@@ -89,11 +104,10 @@ export function Account({
         const response = await accountRequest(session, 'GET')
         if (response.status === 401) result = { state: 'needs-sign-in' }
         else if (!response.ok) result = { state: 'failed' }
-        else
-          result = {
-            state: 'ready',
-            account: (await response.json()) as AccountInfo,
-          }
+        else {
+          const account = accountInfo(await response.json())
+          result = account ? { state: 'ready', account } : { state: 'failed' }
+        }
       } catch {
         result = { state: 'failed' }
       }
