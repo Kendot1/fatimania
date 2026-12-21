@@ -13,7 +13,9 @@ type AccountInfo = { email: string; emailConfirmed: boolean }
 type AccountDetails =
   | { state: 'ready'; account: AccountInfo }
   | { state: 'failed' | 'needs-sign-in' }
-type ResultState = 'idle' | 'pending' | 'accepted' | 'unknown' | 'failed'
+type DeletionFailure =
+  'failed' | 'unknown' | 'needs-sign-in' | 'password-unverified'
+type ResultState = 'idle' | 'pending' | 'accepted' | DeletionFailure
 
 function accountInfo(value: unknown): AccountInfo | null {
   if (
@@ -45,10 +47,18 @@ async function accountRequest(
   })
 }
 
-async function deletionFailure(
-  response: Response,
-): Promise<'failed' | 'unknown'> {
-  if ([400, 401, 429].includes(response.status)) return 'failed'
+async function deletionFailure(response: Response): Promise<DeletionFailure> {
+  if (response.status === 401) {
+    // The API distinguishes caller denial from a refused password check.
+    // A missing or unfamiliar error is not evidence of either outcome.
+    const body: unknown = await response.json().catch(() => null)
+    if (body && typeof body === 'object' && 'error' in body) {
+      if (body.error === 'Unauthorized') return 'needs-sign-in'
+      if (body.error === 'Reauthentication failed') return 'password-unverified'
+    }
+    return 'unknown'
+  }
+  if (response.status === 400 || response.status === 429) return 'failed'
   if (response.status === 503) {
     // Our API uses 503 for both definitive refusals and uncertain outcomes.
     // Never encourage a retry for unexpected or unreadable responses.
@@ -93,7 +103,10 @@ export function Account({
       accountVisible.current = false
     }
   }, [])
-  const deletionBlocked = deleteState !== 'idle' && deleteState !== 'failed'
+  const deletionBlocked =
+    deleteState !== 'idle' &&
+    deleteState !== 'failed' &&
+    deleteState !== 'password-unverified'
   const details =
     accountResult?.token === session.access_token ? accountResult.details : null
   useEffect(() => {
@@ -133,7 +146,7 @@ export function Account({
     // Lock synchronously: duplicate submit events can arrive before a render.
     deletionLocked.current = true
     setDeleteState('pending')
-    let outcome: 'accepted' | 'failed' | 'unknown'
+    let outcome: 'accepted' | DeletionFailure
     try {
       const response = await accountRequest(session, 'DELETE', {
         currentPassword: deletePassword,
@@ -146,7 +159,8 @@ export function Account({
     }
     // A result from a prior account must not update or sign out the new one.
     if (!accountVisible.current) return
-    if (outcome === 'failed') deletionLocked.current = false
+    if (outcome === 'failed' || outcome === 'password-unverified')
+      deletionLocked.current = false
     setDeleteState(outcome)
     setDeletePassword('')
     if (outcome === 'accepted') onDeleted()
@@ -242,6 +256,16 @@ export function Account({
             <p className="auth-message" role="alert">
               We couldn’t confirm the deletion result. Do not retry yet; sign in
               or contact support to check your account.
+            </p>
+          )}
+          {deleteState === 'needs-sign-in' && (
+            <p className="auth-message" role="alert">
+              This request wasn’t authorized. Sign out, then sign in again.
+            </p>
+          )}
+          {deleteState === 'password-unverified' && (
+            <p className="auth-message" role="alert">
+              We couldn’t verify your current password. Check it and try again.
             </p>
           )}
           {deleteState === 'failed' && (

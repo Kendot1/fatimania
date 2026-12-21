@@ -96,3 +96,53 @@ it('blocks duplicate submits before a render and after a confirmed deletion', as
   fireEvent.submit(form)
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
+
+it.each([
+  [
+    'caller denial',
+    { error: 'Unauthorized' },
+    /sign out, then sign in again/i,
+    true,
+  ],
+  [
+    'password check',
+    { error: 'Reauthentication failed' },
+    /verify your current password/i,
+    false,
+  ],
+  [
+    'unrecognized reply',
+    { error: 'unexpected synthetic error' },
+    /couldn’t confirm the deletion result/i,
+    true,
+  ],
+  ['malformed reply', null, /couldn’t confirm the deletion result/i, true],
+] as const)(
+  'gives the matching safe deletion guidance for a 401 %s',
+  async (_label, body, guidance, locked) => {
+    const onDeleted = vi.fn()
+    const response =
+      body === null
+        ? new Response('not json', { status: 401 })
+        : Response.json(body, { status: 401 })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ email: 'reader@example.test', emailConfirmed: true }),
+      )
+      .mockResolvedValueOnce(response)
+    vi.stubGlobal('fetch', fetchMock)
+    const { password, button } = await fillDeletionForm(onDeleted)
+    fireEvent.click(button)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(guidance)
+    expect(alert.textContent).not.toContain('unexpected synthetic error')
+    expect((password as HTMLInputElement).value).toBe('')
+    expect(button.disabled).toBe(locked)
+    expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual([
+      'GET',
+      'DELETE',
+    ])
+    expect(onDeleted).not.toHaveBeenCalled()
+  },
+)

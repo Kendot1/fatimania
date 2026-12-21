@@ -674,3 +674,64 @@ test('ordinary recovery changes only the synthetic account password', async ({
     page.getByText('Email: ' + recoveryAddress, { exact: true }),
   ).toBeVisible()
 })
+
+for (const denial of ['Unauthorized', 'Reauthentication failed'] as const) {
+  test(
+    'Account action explains a synthetic 401: ' + denial,
+    async ({ page }) => {
+      let attempts = 0
+      let signOuts = 0
+      page.on('request', (request) => {
+        const url = new URL(request.url())
+        if (url.origin === origin && url.pathname === '/auth/v1/logout')
+          signOuts++
+      })
+      await page.route(origin + '/api/v1/account', async (route) => {
+        if (route.request().method() !== 'DELETE') return route.fallback()
+        attempts++
+        // Deny in this browser fixture. Never forward a deletion or test a real account.
+        await route.fulfill({
+          status: 401,
+          headers: { 'Cache-Control': 'no-store' },
+          json: { error: denial },
+        })
+      })
+
+      await page.goto('/sign-in')
+      await signIn(page, recoveryAddress, initialPassword)
+      const main = page.getByRole('main')
+      const email = main.getByText('Email: ' + recoveryAddress, { exact: true })
+      await expect(email).toBeVisible()
+      const password = main.getByLabel('Current password')
+      await password.fill('fixture-form-input')
+      await main.getByRole('checkbox').check()
+      await main
+        .getByRole('button', { name: 'Delete my account' })
+        .press('Enter')
+
+      const alert = main.getByRole('alert')
+      if (denial === 'Unauthorized') {
+        // The original Account read succeeded. A later denied write needs
+        // sign-in guidance, not the ordinary wrong-password/retry advice.
+        await expect(alert).toContainText(/sign in/i)
+        await expect(
+          main.getByRole('button', { name: 'Sign out' }),
+        ).toBeVisible()
+      } else {
+        // A rejected password check must not be mistaken for a lost session.
+        await expect(alert).toContainText(/check your details|password/i)
+        await expect(alert).not.toContainText(/sign (?:in|out)/i)
+        await expect(email).toBeVisible()
+      }
+      await expect(page).toHaveURL(origin + '/account')
+      await expect(password).toHaveValue('')
+      await expect(
+        page.getByText(
+          /account deletion confirmed|account (?:was|has been) (?:permanently )?deleted/i,
+        ),
+      ).toHaveCount(0)
+      expect(attempts).toBe(1)
+      expect(signOuts).toBe(0)
+    },
+  )
+}
