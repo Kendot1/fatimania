@@ -5,7 +5,7 @@ import { Register } from './register'
 
 afterEach(cleanup)
 
-function submitRegistration(password: string) {
+function prepareRegistration(password: string) {
   const signUp = vi.fn().mockResolvedValue({ error: null })
   render(
     <Register client={{ auth: { signUp } } as unknown as SupabaseClient} />,
@@ -13,26 +13,42 @@ function submitRegistration(password: string) {
   fireEvent.change(screen.getByLabelText('Email'), {
     target: { value: 'student@example.test' },
   })
-  fireEvent.change(screen.getByLabelText('Password'), {
-    target: { value: password },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-  return signUp
+  const passwordField = screen.getByLabelText('Password')
+  fireEvent.change(passwordField, { target: { value: password } })
+  const button = screen.getByRole('button', { name: 'Create account' })
+  function submit() {
+    button.focus()
+    fireEvent.click(button)
+  }
+  return { signUp, passwordField, submit }
 }
 
-it('rejects 11 code points even when they occupy 12 UTF-16 code units', async () => {
-  const signUp = submitRegistration(
+it('focuses the linked error on each 11-code-point submission that passes native minlength', () => {
+  const { signUp, passwordField, submit } = prepareRegistration(
     'a'.repeat(10) + String.fromCodePoint(0x1f331),
   )
-  expect((await screen.findByRole('status')).textContent).toContain(
-    'Password must be at least 12 characters.',
-  )
+  const errorText = 'Password must be at least 12 characters.'
+  const linkedErrorsAtFocus: boolean[] = []
+  passwordField.addEventListener('focus', () => {
+    const ids = passwordField.getAttribute('aria-describedby')?.split(' ') ?? []
+    linkedErrorsAtFocus.push(
+      ids.some((id) => document.getElementById(id)?.textContent === errorText),
+    )
+  })
+
+  submit()
+  expect(screen.getByRole('status').textContent).toContain(errorText)
+  expect.soft(document.activeElement).toBe(passwordField)
+  submit()
+  expect.soft(document.activeElement).toBe(passwordField)
+  expect(linkedErrorsAtFocus).toEqual([true, true])
   expect(signUp).not.toHaveBeenCalled()
 })
 
 it('accepts 12 code points and sends the original password unchanged', async () => {
   const password = 'a'.repeat(11) + String.fromCodePoint(0x1f331)
-  const signUp = submitRegistration(password)
+  const { signUp, submit } = prepareRegistration(password)
+  submit()
   expect((await screen.findByRole('status')).textContent).toContain(
     'If registration can proceed',
   )

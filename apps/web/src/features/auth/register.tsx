@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthLayout } from './auth-layout'
 
 const passwordLengthError = 'Password must be at least 12 characters.'
@@ -14,12 +14,18 @@ export function Register({ client }: { client: SupabaseClient }) {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const inFlight = useRef(false)
+  const passwordField = useRef<HTMLInputElement>(null)
   const invalidPassword = message === passwordLengthError
+  useLayoutEffect(() => {
+    // Commit the error description before moving focus to its field.
+    if (invalidPassword) passwordField.current?.focus()
+  }, [invalidPassword])
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (inFlight.current) return
     if (Array.from(password).length < 12) {
-      setMessage(passwordLengthError)
+      if (invalidPassword) passwordField.current?.focus()
+      else setMessage(passwordLengthError)
       return
     }
     inFlight.current = true
@@ -65,6 +71,7 @@ export function Register({ client }: { client: SupabaseClient }) {
         <label className="auth-field">
           Password
           <input
+            ref={passwordField}
             type="password"
             name="password"
             required
