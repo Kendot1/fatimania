@@ -30,6 +30,8 @@ export function SignIn({
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [message, setMessage] = useState('')
+  // A resend response belongs to the submitted address until the next edit.
+  const resendFeedbackFor = useRef<string | null>(null)
   // Guard both operations before React renders the disabled controls.
   const inFlight = useRef(false)
   const emailField = useRef<HTMLInputElement>(null)
@@ -53,6 +55,7 @@ export function SignIn({
     event.preventDefault()
     if (inFlight.current) return
     updatePending('sign-in')
+    resendFeedbackFor.current = null
     setMessage('')
     try {
       const { error } = await client.auth.signInWithPassword({
@@ -83,6 +86,10 @@ export function SignIn({
     }
     updatePending('resend')
     setMessage('')
+    resendFeedbackFor.current = email
+    function showOutcome(text: string) {
+      if (resendFeedbackFor.current === email) setMessage(text)
+    }
     try {
       const { error } = await signupClient.auth.resend({
         type: 'signup',
@@ -90,11 +97,11 @@ export function SignIn({
         options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
       })
       if (error) throw error
-      setMessage(
+      showOutcome(
         'If confirmation is needed, a message may be sent. Please try again later if needed.',
       )
     } catch {
-      setMessage(
+      showOutcome(
         'We couldn’t complete that request. If confirmation is needed, a message may be sent. Please try again later.',
       )
     } finally {
@@ -137,7 +144,10 @@ export function SignIn({
             value={email}
             onChange={(e) => {
               setEmail(e.target.value)
-              if (invalidEmail) setMessage('')
+              if (invalidEmail || resendFeedbackFor.current !== null) {
+                resendFeedbackFor.current = null
+                setMessage('')
+              }
             }}
           />
         </label>

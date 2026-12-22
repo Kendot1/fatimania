@@ -29,6 +29,10 @@ it('shows the same safe error for rejected sign in', async () => {
     ),
   )
   expect(screen.queryByText('private provider detail')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: 'corrected@example.test' },
+  })
+  expect(screen.getByRole('alert').textContent).toContain('Unable to sign in')
 })
 
 it('signs out only the current session and handles a failed request', async () => {
@@ -57,6 +61,53 @@ it('offers generic confirmation resend without requiring a password', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Resend confirmation' }))
   await waitFor(() => expect(resend).toHaveBeenCalledOnce())
   expect(screen.getByRole('alert').textContent).toContain('may be sent')
+})
+
+it.each([
+  ['successful', null],
+  ['failed', new Error('private detail')],
+] as const)(
+  'clears the %s resend outcome when the email is edited',
+  async (_, error) => {
+    const resend = vi.fn().mockResolvedValue({ error })
+    const client = { auth: { resend } } as unknown as SupabaseClient
+    render(<SignIn client={client} signupClient={client} />)
+    const email = screen.getByLabelText('Email')
+    const edit = (value: string) =>
+      fireEvent.change(email, { target: { value } })
+    edit('first@example.test')
+    fireEvent.click(screen.getByRole('button', { name: 'Resend confirmation' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'may be sent',
+    )
+    edit('second@example.test')
+    expect(screen.queryByRole('alert')).toBeNull()
+    edit('first@example.test')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(resend).toHaveBeenCalledTimes(1)
+    expect(resend.mock.calls[0][0].email).toBe('first@example.test')
+  },
+)
+
+it('ignores a late resend result if the address changed before its reply', async () => {
+  const { response, finish } = deferredAuthResult()
+  const resend = vi.fn().mockReturnValue(response)
+  const client = { auth: { resend } } as unknown as SupabaseClient
+  render(<SignIn client={client} signupClient={client} />)
+  const email = screen.getByLabelText('Email') as HTMLInputElement
+  const edit = (value: string) => fireEvent.change(email, { target: { value } })
+  edit('first@example.test')
+  fireEvent.click(screen.getByRole('button', { name: 'Resend confirmation' }))
+  expect(email.readOnly).toBe(true)
+  // A controlled value may change programmatically even though typing is locked.
+  edit('second@example.test')
+  await act(async () => finish({ error: null }))
+  expect(email.value).toBe('second@example.test')
+  expect(email.readOnly).toBe(false)
+  expect(screen.queryByRole('alert')).toBeNull()
+  edit('first@example.test')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(resend).toHaveBeenCalledTimes(1)
 })
 
 function deferredAuthResult() {
