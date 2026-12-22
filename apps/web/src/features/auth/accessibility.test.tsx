@@ -96,8 +96,10 @@ it('announces recovery completion and keeps its response generic on provider fai
     target: { value: 'reader@example.test' },
   })
   fireEvent.submit(screen.getByLabelText('Email').closest('form')!)
-  expect((await screen.findByRole('status')).textContent).toContain(
-    'If recovery is available',
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toBe(
+      'If recovery is available, a message may be sent. Check your email or try again later.',
+    ),
   )
   expect(screen.queryByText('provider detail')).toBeNull()
 })

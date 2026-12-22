@@ -139,6 +139,8 @@ it.each(['while pending', 'after the reply'] as const)(
     window.history.replaceState(null, '', '/forgot-password')
     render(<App />)
     const email = await screen.findByLabelText('Email')
+    const status = screen.getByRole('status')
+    expect(status.textContent).toBe('')
     const submit = () =>
       fireEvent.click(screen.getByRole('button', { name: 'Request recovery' }))
     const edit = (value: string) =>
@@ -153,6 +155,9 @@ it.each(['while pending', 'after the reply'] as const)(
     edit('first@example.test')
     submit()
     await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    expect(status.textContent).toBe('Requesting recovery…')
+    const pending = screen.getByRole('button', { name: 'Requesting recovery…' })
+    expect((pending as HTMLButtonElement).disabled).toBe(true)
     if (when === 'while pending') edit('corrected@example.test')
     reply(Response.json({}))
     await screen.findByRole('button', { name: 'Request recovery' })
@@ -162,11 +167,15 @@ it.each(['while pending', 'after the reply'] as const)(
     }
 
     expect(postedEmails()).toEqual(['first@example.test'])
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status.textContent).toBe('')
     submit()
-    expect((await screen.findByRole('status')).textContent).toBe(
-      'If recovery is available, a message may be sent. Check your email or try again later.',
+    await waitFor(() =>
+      expect(status.textContent).toBe(
+        'If recovery is available, a message may be sent. Check your email or try again later.',
+      ),
     )
+    expect(screen.getByRole('status')).toBe(status)
     expect(postedEmails()).toEqual([
       'first@example.test',
       'corrected@example.test',
