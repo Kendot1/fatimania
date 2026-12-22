@@ -7,12 +7,17 @@ import {
 } from './email-link'
 import { AuthLayout } from './auth-layout'
 
+const recoveryPending = 'Requesting recovery…'
+const recoveryAcknowledgement =
+  'If recovery is available, a message may be sent. Check your email or try again later.'
+
 export function ForgotPassword({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
   const [pending, setPending] = useState(false)
   const [acknowledgedEmail, setAcknowledgedEmail] = useState<string | null>(
     null,
   )
+  const acknowledged = acknowledgedEmail === email
   async function submit(event: FormEvent) {
     event.preventDefault()
     setPending(true)
@@ -50,14 +55,15 @@ export function ForgotPassword({ client }: { client: SupabaseClient }) {
           />
         </label>
         <button className="auth-button" disabled={pending} type="submit">
-          {pending ? 'Please wait…' : 'Request recovery'}
+          {pending ? recoveryPending : 'Request recovery'}
         </button>
-        {acknowledgedEmail === email && (
-          <p className="auth-message" role="status">
-            If recovery is available, a message may be sent. Check your email or
-            try again later.
-          </p>
-        )}
+        <p className={acknowledged ? 'auth-message' : 'sr-only'} role="status">
+          {pending
+            ? recoveryPending
+            : acknowledged
+              ? recoveryAcknowledgement
+              : ''}
+        </p>
       </form>
       <nav className="auth-links" aria-label="Account options">
         <a className="auth-link" href="/sign-in">
