@@ -106,9 +106,12 @@ it.each([
     expect(password.value).toBe('')
     expect(screen.queryByText('Synthetic provider detail')).toBeNull()
 
+    fireEvent.change(email, { target: { value: 'corrected@example.test' } })
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(signUp).toHaveBeenCalledTimes(1)
+
     if (reject) {
       // A later deliberate submission must not be stuck behind the old request.
-      fireEvent.change(email, { target: { value: 'corrected@example.test' } })
       fireEvent.change(password, {
         target: { value: 'synthetic-long-password' },
       })

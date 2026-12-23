@@ -296,6 +296,47 @@ test('registration keeps the submitted fields fixed during a pending request on 
   })
 })
 
+for (const { viewport, address, receipt } of [
+  {
+    viewport: mobile,
+    address: registrationAddress,
+    receipt: /^If registration can proceed/,
+  },
+  {
+    viewport: desktop,
+    address: 'refused-signup@example.test',
+    receipt: /^We.+confirm the request/,
+  },
+]) {
+  test(
+    'clears the previous registration outcome on email edit at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page, request }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('/register')
+      const email = page.getByLabel('Email')
+      await email.fill(address)
+      await page.getByLabel('Password').fill('synthetic-receipt-test')
+      await page.getByRole('button', { name: 'Create account' }).press('Enter')
+      const status = page.getByRole('status')
+      await expect(status).toHaveText(receipt)
+      await email.focus()
+      await email.press('End')
+      await email.press('x')
+      await expect(email).toHaveValue(address + 'x')
+      await expect(status).toHaveCount(0)
+      await email.press('Backspace')
+      await expect(email).toHaveValue(address)
+      await expect(status).toHaveCount(0)
+      await expectNoOverflow(page)
+      expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+        signup: 1,
+      })
+    },
+  )
+}
+
 test('registration feedback, synthetic confirmation, then protected Account and keyboard sign-out', async ({
   page,
   request,
@@ -334,6 +375,15 @@ test('registration feedback, synthetic confirmation, then protected Account and 
     signup: 0,
   })
   await expectNoOverflow(page)
+
+  // Editing an unrelated field must not dismiss an unresolved password error.
+  const email = page.getByLabel('Email')
+  await email.fill('corrected-register@example.test')
+  await expect(error).toHaveText('Password must be at least 12 characters.')
+  await expect(password).toHaveAccessibleDescription(
+    /Password must be at least 12 characters/,
+  )
+  await email.fill(registrationAddress)
 
   const valid = tooShort + 's'
   await password.fill(valid)
