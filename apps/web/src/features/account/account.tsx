@@ -15,7 +15,8 @@ type AccountDetails =
   | { state: 'failed' | 'needs-sign-in' }
 type DeletionFailure =
   'failed' | 'unknown' | 'needs-sign-in' | 'password-unverified'
-type ResultState = 'idle' | 'pending' | 'accepted' | DeletionFailure
+type ResultState =
+  'idle' | 'draft-cleared' | 'pending' | 'accepted' | DeletionFailure
 
 function accountInfo(value: unknown): AccountInfo | null {
   if (
@@ -92,6 +93,7 @@ export function Account({
   } | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const detailsHeading = useRef<HTMLHeadingElement>(null)
+  const deletionHeading = useRef<HTMLHeadingElement>(null)
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [deleteState, setDeleteState] = useState<ResultState>('idle')
@@ -105,6 +107,7 @@ export function Account({
   }, [])
   const deletionBlocked =
     deleteState !== 'idle' &&
+    deleteState !== 'draft-cleared' &&
     deleteState !== 'failed' &&
     deleteState !== 'password-unverified'
   const details =
@@ -138,6 +141,20 @@ export function Account({
     detailsHeading.current?.focus()
     setAccountResult(null)
     setLoadAttempt((attempt) => attempt + 1)
+  }
+
+  function clearDeletionDraft() {
+    // A submitted or uncertain deletion cannot be cancelled from this form.
+    if (
+      deletionLocked.current ||
+      deletionBlocked ||
+      (!deletePassword && !confirmed)
+    )
+      return
+    setDeletePassword('')
+    setConfirmed(false)
+    setDeleteState('draft-cleared')
+    deletionHeading.current?.focus()
   }
 
   async function deleteAccount(event: FormEvent) {
@@ -212,8 +229,13 @@ export function Account({
           )}
         </section>
         {sessionActions}
-        <section className="account-section">
-          <h2>Delete account</h2>
+        <section
+          className="account-section"
+          aria-labelledby="delete-account-heading"
+        >
+          <h2 id="delete-account-heading" ref={deletionHeading} tabIndex={-1}>
+            Delete account
+          </h2>
           <p>
             This permanently deletes your account. You may need to sign in again
             afterward.
@@ -227,14 +249,22 @@ export function Account({
                 required
                 autoComplete="current-password"
                 value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
+                readOnly={deletionBlocked}
+                onChange={(e) => {
+                  setDeletePassword(e.target.value)
+                  if (deleteState === 'draft-cleared') setDeleteState('idle')
+                }}
               />
             </label>
             <label className="account-confirm">
               <input
                 type="checkbox"
                 checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
+                disabled={deletionBlocked}
+                onChange={(e) => {
+                  setConfirmed(e.target.checked)
+                  if (deleteState === 'draft-cleared') setDeleteState('idle')
+                }}
               />
               I understand this permanently deletes my account.
             </label>
@@ -245,7 +275,21 @@ export function Account({
             >
               {deleteState === 'pending' ? 'Deleting…' : 'Delete my account'}
             </button>
+            {!deletionBlocked && (deletePassword || confirmed) && (
+              <button
+                className="auth-button auth-button-secondary"
+                type="button"
+                onClick={clearDeletionDraft}
+              >
+                Cancel deletion
+              </button>
+            )}
           </form>
+          {deleteState === 'draft-cleared' && (
+            <p className="auth-message" role="status">
+              Deletion form cleared. No new deletion request was sent.
+            </p>
+          )}
           {deleteState === 'accepted' && (
             <p className="auth-message" role="status">
               Account deletion confirmed. Refresh this page if it does not

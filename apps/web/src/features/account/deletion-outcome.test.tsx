@@ -67,6 +67,42 @@ it.each([
   },
 )
 
+it('does not offer to cancel a sent or uncertain deletion', async () => {
+  let finish!: (r: Response) => void
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ email: 'reader@example.test', emailConfirmed: true }),
+    )
+    .mockReturnValueOnce(pending)
+  vi.stubGlobal('fetch', fetchMock)
+  const onDeleted = vi.fn()
+  const { password, button, form } = await fillDeletionForm(onDeleted)
+  const cancel = screen.getByRole('button', { name: 'Cancel deletion' })
+  act(() => {
+    fireEvent.submit(form)
+    fireEvent.click(cancel)
+  })
+  expect(screen.queryByRole('button', { name: 'Cancel deletion' })).toBeNull()
+  expect(screen.queryByText(/Deletion form cleared/)).toBeNull()
+  expect((password as HTMLInputElement).readOnly).toBe(true)
+  expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+  await act(async () => {
+    finish(new Response(null, { status: 502 }))
+  })
+  expect((await screen.findByRole('alert')).textContent).toMatch(
+    /couldn.t confirm the deletion/i,
+  )
+  expect(screen.queryByRole('button', { name: 'Cancel deletion' })).toBeNull()
+  expect(screen.queryByText(/Deletion form cleared/)).toBeNull()
+  expect(button.disabled).toBe(true)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(onDeleted).not.toHaveBeenCalled()
+})
+
 it('blocks duplicate submits before a render and after a confirmed deletion', async () => {
   const onDeleted = vi.fn()
   let resolveDeletion!: (response: Response) => void
