@@ -774,6 +774,57 @@ test('ordinary recovery changes only the synthetic account password', async ({
   ).toBeVisible()
 })
 
+for (const viewport of [mobile, desktop]) {
+  test(
+    'canceling a prepared deletion sends no request at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page }) => {
+      await page.setViewportSize(viewport)
+      let deletionRequests = 0
+      await page.route(origin + '/api/v1/account', async (route) => {
+        if (route.request().method() !== 'DELETE') return route.fallback()
+        deletionRequests++
+        return route.abort('blockedbyclient')
+      })
+      await page.goto('/sign-in')
+      await signIn(page, recoveryAddress, initialPassword)
+      const main = page.getByRole('main')
+      const account = main.getByText('Email: ' + recoveryAddress, {
+        exact: true,
+      })
+      await expect(account).toBeVisible()
+      const password = main.getByLabel('Current password')
+      const consent = main.getByRole('checkbox')
+      const submit = main.getByRole('button', { name: 'Delete my account' })
+      const cancel = main.getByRole('button', { name: 'Cancel deletion' })
+      await password.fill('example-draft-only')
+      await consent.check()
+      await expect(submit).toBeEnabled()
+      await expect(cancel).toBeEnabled()
+      await cancel.focus()
+      await cancel.press('Enter')
+
+      await expect(password).toHaveValue('')
+      await expect(consent).not.toBeChecked()
+      await expect(submit).toBeDisabled()
+      await expect(
+        main.getByRole('heading', { name: 'Delete account' }),
+      ).toBeFocused()
+      const notice = main
+        .getByRole('status')
+        .filter({ hasText: 'Deletion form cleared.' })
+      await expect(notice).toContainText('No new deletion request was sent.')
+      await expect(account).toBeVisible()
+      await expect(page).toHaveURL(origin + '/account')
+      await expectNoOverflow(page)
+      await password.fill('new-example-draft')
+      await expect(notice).toHaveCount(0)
+      expect(deletionRequests).toBe(0)
+    },
+  )
+}
+
 for (const denial of ['Unauthorized', 'Reauthentication failed'] as const) {
   test(
     'Account action explains a synthetic 401: ' + denial,
