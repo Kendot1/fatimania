@@ -78,7 +78,7 @@ export function SignIn({
   }
   async function resend() {
     if (inFlight.current) return
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!emailField.current?.validity.valid) {
       if (invalidEmail)
         emailField.current?.focus() // Repeated validation: the description already exists.
       else setMessage(resendEmailError)

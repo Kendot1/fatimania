@@ -231,6 +231,39 @@ for (const viewport of [mobile, desktop]) {
   )
 }
 
+test('confirmation resend respects the Email field without requiring a password', async ({
+  page,
+}) => {
+  const sent: string[] = []
+  await page.route(
+    (url) => url.origin === origin && url.pathname === '/auth/v1/resend',
+    async (route) => {
+      sent.push(route.request().postDataJSON().email)
+      await route.fulfill({ json: {} })
+    },
+  )
+  await page.goto('/sign-in')
+  const email = page.getByLabel('Email')
+  const resend = page.getByRole('button', { name: 'Resend confirmation' })
+  const notice = page.getByRole('alert')
+
+  await email.fill('reader@school..test')
+  expect(await email.evaluate((node) => node.matches(':invalid'))).toBe(true)
+  await resend.press('Enter')
+  await expect(notice).toBeVisible()
+  expect(sent).toEqual([])
+  await expect(email).toHaveAccessibleDescription(
+    'Enter a valid email address first.',
+  )
+  await expect(email).toBeFocused()
+
+  await email.fill('reader@school')
+  expect(await email.evaluate((node) => node.matches(':valid'))).toBe(true)
+  await resend.press('Enter')
+  await expect(notice).toContainText('If confirmation is needed')
+  expect(sent).toEqual(['reader@school'])
+})
+
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
