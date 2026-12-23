@@ -78,7 +78,7 @@ it('focuses Email with its error after each invalid confirmation resend', async 
     )
   })
   const error = 'Enter a valid email address first.'
-  for (const value of ['', '', 'not-an-address']) {
+  for (const value of ['', '', 'not-an-address', 'reader@-school.test']) {
     if (value) fireEvent.change(email, { target: { value } })
     submit.focus()
     fireEvent.click(submit)
@@ -86,7 +86,7 @@ it('focuses Email with its error after each invalid confirmation resend', async 
     expectFieldError(email, 'alert', error)
     expect(resend).not.toHaveBeenCalled()
   }
-  expect(descriptionsAtFocus).toEqual([error, error, error])
+  expect(descriptionsAtFocus).toEqual([error, error, error, error])
   expect(password.getAttribute('aria-invalid')).toBeNull()
 
   fireEvent.change(email, { target: { value: 'layout-fixture@example.test' } })
