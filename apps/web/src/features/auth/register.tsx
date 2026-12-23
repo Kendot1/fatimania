@@ -65,7 +65,14 @@ export function Register({ client }: { client: SupabaseClient }) {
             autoComplete="email"
             readOnly={pending}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              if (
+                message === registrationResult ||
+                message === registrationUnconfirmed
+              )
+                setMessage('')
+            }}
           />
         </label>
         <label className="auth-field">
