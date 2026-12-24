@@ -627,6 +627,68 @@ for (const viewport of [mobile, desktop]) {
   )
 }
 
+for (const viewport of [mobile, desktop]) {
+  test(
+    'keyboard recovery from a missing reset link at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page, request }) => {
+      await page.setViewportSize(viewport)
+      const main = page.getByRole('main')
+      const skip = page.getByRole('link', { name: 'Skip to main content' })
+      const skipToMain = async () => {
+        await page.keyboard.press('Tab')
+        await expect(skip).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(main).toBeFocused()
+      }
+
+      await page.goto('/reset-password')
+      await expect(main.getByRole('alert')).toContainText(
+        'Request a new recovery link',
+      )
+      await expectNoOverflow(page)
+      await skipToMain()
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('link', { name: 'Sign in', exact: true }),
+        main,
+      )
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('link', { name: 'Request a new recovery link' }),
+        main,
+      )
+      await page.keyboard.press('Enter')
+
+      await expect(page).toHaveURL(origin + '/forgot-password')
+      await expect(
+        main.getByRole('heading', { name: 'Recover your password' }),
+      ).toBeVisible()
+      await expectNoOverflow(page)
+      await skipToMain()
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(main.getByLabel('Email'), main)
+      await page.keyboard.type(recoveryAddress)
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(
+        main.getByRole('button', { name: 'Request recovery' }),
+        main,
+      )
+      await page.keyboard.press('Enter')
+      await expect(main.getByRole('status')).toContainText(
+        'a message may be sent',
+      )
+      await expectNoOverflow(page)
+      expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+        recovery: 1,
+        exchange: 0,
+        update: 0,
+      })
+    },
+  )
+}
+
 test('ordinary recovery changes only the synthetic account password', async ({
   page,
   request,
