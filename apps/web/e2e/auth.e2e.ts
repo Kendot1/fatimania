@@ -828,6 +828,38 @@ test('ordinary recovery changes only the synthetic account password', async ({
     },
   ])
   await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(origin + '/sign-in')
+
+  // The consumed callback must not regain a recovery session or change the
+  // password a second time. Reopen the exact first-hop fixture URL, never a
+  // fabricated code, after the genuine SDK exchange and local logout.
+  if (!callback) throw new Error('Synthetic recovery callback did not parse')
+  await page.goto(callback.href)
+  await expect(page).toHaveURL(origin + '/reset-password')
+  await expect(replacement).toHaveCount(1)
+  await replacement.fill(initialPassword)
+  await setPassword.press('Enter')
+  await expect(page.getByRole('alert')).toContainText(
+    'We couldn’t verify this link. Request a new recovery link.',
+  )
+  await expect(passwordInputs).toHaveCount(0)
+  await expect(setPassword).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: 'Request a new recovery link' }),
+  ).toHaveAttribute('href', '/forgot-password')
+  await expect(
+    page.getByText('Password changed.', { exact: false }),
+  ).toHaveCount(0)
+  expect(passwordUpdates).toHaveLength(1)
+  expect(await (await request.get('/__qa/counts')).json()).toMatchObject({
+    recovery: 1,
+    update: 1,
+    logout: 1,
+  })
+
+  // A discarded/invalid callback must not authenticate the ordinary browser.
+  await page.goto('/account')
+  await expect(page).toHaveURL(origin + '/sign-in')
   await signIn(page, recoveryAddress, initialPassword)
   await expect(page.getByRole('alert')).toContainText('Unable to sign in')
   await signIn(page, recoveryAddress, replacementPassword)
