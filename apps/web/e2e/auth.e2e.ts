@@ -1161,11 +1161,15 @@ for (const viewport of [mobile, desktop]) {
             })
             const password = main.getByLabel('Current password')
             const consent = main.getByRole('checkbox')
-            const submit = main.getByRole('button', { name: 'Delete my account' })
+            const submit = main.getByRole('button', {
+              name: 'Delete my account',
+            })
             const cancel = main.getByRole('button', { name: 'Cancel deletion' })
             const pending = main.getByRole('button', { name: 'Deleting…' })
             const signOut = main.getByRole('button', { name: 'Sign out' })
-            const skip = page.getByRole('link', { name: 'Skip to main content' })
+            const skip = page.getByRole('link', {
+              name: 'Skip to main content',
+            })
             const alert = main.getByRole('alert')
             const cleared = main.getByRole('status').filter({
               hasText: 'Deletion form cleared.',
@@ -1194,7 +1198,9 @@ for (const viewport of [mobile, desktop]) {
             await localExpect(cancel).toBeEnabled()
             await submit.focus()
             await page.keyboard.press('Enter')
-            await localExpect.poll(() => guard.snapshot().eligibleDeletes).toBe(1)
+            await localExpect
+              .poll(() => guard.snapshot().eligibleDeletes)
+              .toBe(1)
             await localExpect(pending).toBeDisabled()
             await localExpect(consent).toBeDisabled()
             await localExpect(consent).toBeChecked()
@@ -1234,8 +1240,12 @@ for (const viewport of [mobile, desktop]) {
             await localExpect(alert).toHaveText(
               'We couldn’t confirm the deletion result. Do not retry yet; sign in or contact support to check your account.',
             )
-            await localExpect(alert).not.toContainText('Account outcome unknown')
-            await localExpect.poll(() => guard.snapshot().fulfilledDeletes).toBe(1)
+            await localExpect(alert).not.toContainText(
+              'Account outcome unknown',
+            )
+            await localExpect
+              .poll(() => guard.snapshot().fulfilledDeletes)
+              .toBe(1)
             await localExpect(password).toHaveValue('')
             await localExpect(password).toHaveJSProperty('readOnly', true)
             await localExpect(consent).toBeDisabled()
@@ -1334,19 +1344,20 @@ for (const viewport of [mobile, desktop]) {
             cleanupErrors: cleanupFailures.length,
           }),
         })
-        if (cleanupFailures.length !== 0) {
-          const cleanupError = new Error(
-            'Synthetic deletion cleanup failed: ' + cleanupFailures.join(', '),
-          )
-          if (originalFailed)
-            throw new AggregateError(
-              [originalFailure, cleanupError],
-              'Synthetic deletion browser test and cleanup failed',
-            )
-          throw cleanupError
-        }
-        if (originalFailed) throw originalFailure
       }
+
+      if (cleanupFailures.length !== 0) {
+        const cleanupError = new Error(
+          'Synthetic deletion cleanup failed: ' + cleanupFailures.join(', '),
+        )
+        if (originalFailed)
+          throw new AggregateError(
+            [originalFailure, cleanupError],
+            'Synthetic deletion browser test and cleanup failed',
+          )
+        throw cleanupError
+      }
+      if (originalFailed) throw originalFailure
     },
   )
 }
