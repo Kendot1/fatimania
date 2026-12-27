@@ -979,3 +979,385 @@ for (const denial of ['Unauthorized', 'Reauthentication failed'] as const) {
     },
   )
 }
+
+// F002: verify the pending and unknown disposition in the isolated browser.
+// This is an intercepted synthetic response, never an actual account deletion.
+function unknownDeletionSignal() {
+  let release!: () => void
+  const promise = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let released = false
+  return {
+    promise,
+    release() {
+      if (released) return
+      released = true
+      release()
+    },
+  }
+}
+
+async function withinUnknownDeletionDeadline<T>(
+  operation: Promise<T>,
+  deadline: number,
+  failure: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    if (deadline <= performance.now())
+      return await Promise.race([Promise.reject(new Error(failure)), operation])
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(failure)),
+          Math.max(0, deadline - performance.now()),
+        )
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+function syntheticUnknownDeletionGuard(context: ReturnType<Page['context']>) {
+  const releaseGate = unknownDeletionSignal()
+  const inFlight = new Set<Promise<void>>()
+  const counts = {
+    entered: 0,
+    completed: 0,
+    handlerErrors: 0,
+    deleteAttempts: 0,
+    eligibleDeletes: 0,
+    unexpectedDeletes: 0,
+    additionalDeletes: 0,
+    fulfilledDeletes: 0,
+    abortedDeletes: 0,
+    logoutRequests: 0,
+    offOriginRequests: 0,
+  }
+
+  return {
+    // Later context-level route takes priority over the auto fixture's
+    // context route. This also covers a new page's first request. No page
+    // route, APIRequestContext or extra page is installed by these tests.
+    install: () =>
+      context.route('**/*', async (route) => {
+        const completion = unknownDeletionSignal()
+        counts.entered++
+        inFlight.add(completion.promise)
+        try {
+          const request = route.request()
+          const method = request.method()
+          const requestUrl = request.url()
+          const isDelete = method === 'DELETE'
+          if (isDelete) counts.deleteAttempts++
+          const url = new URL(requestUrl)
+          if (url.origin !== origin) counts.offOriginRequests++
+          if (url.origin === origin && url.pathname === '/auth/v1/logout')
+            counts.logoutRequests++
+
+          if (isDelete) {
+            if (requestUrl !== origin + '/api/v1/account') {
+              counts.unexpectedDeletes++
+              await route.abort('blockedbyclient')
+              counts.abortedDeletes++
+              return
+            }
+            if (counts.eligibleDeletes !== 0) {
+              counts.additionalDeletes++
+              await route.abort('blockedbyclient')
+              counts.abortedDeletes++
+              return
+            }
+            // Claim the only eligible request synchronously before awaiting.
+            counts.eligibleDeletes++
+            await releaseGate.promise
+            await route.fulfill({
+              status: 503,
+              headers: { 'Cache-Control': 'no-store' },
+              json: { error: 'Account outcome unknown' },
+            })
+            counts.fulfilledDeletes++
+            return
+          }
+
+          // Non-DELETE only: keep the original loopback context guard in charge.
+          await route.fallback()
+        } catch {
+          // Report failure by count, never raw URL, credentials or error text.
+          // An unsettled route may be safely aborted; never forward it.
+          counts.handlerErrors++
+          try {
+            await route.abort('blockedbyclient')
+          } catch {
+            counts.handlerErrors++
+          }
+        } finally {
+          counts.completed++
+          inFlight.delete(completion.promise)
+          completion.release()
+        }
+      }),
+    release: releaseGate.release,
+    drain: async (deadline: number) => {
+      // New handler entries remain tracked until explicit context closure.
+      while (inFlight.size !== 0) {
+        await withinUnknownDeletionDeadline(
+          Promise.all([...inFlight]),
+          deadline,
+          'Synthetic deletion route settlement timed out',
+        )
+      }
+    },
+    snapshot: () => ({
+      ...counts,
+      inFlight: inFlight.size,
+      // A DELETE must have been fulfilled or locally aborted, never forwarded.
+      // A nonzero number is an unaccounted disposition (not proof of forwarding).
+      unaccountedDeletes:
+        counts.deleteAttempts - counts.fulfilledDeletes - counts.abortedDeletes,
+    }),
+  }
+}
+
+for (const viewport of [mobile, desktop]) {
+  test(
+    'pending and uncertain deletion stays locked at ' +
+      viewport.width +
+      ' CSS px',
+    async ({ page, context }, info) => {
+      const guard = syntheticUnknownDeletionGuard(context)
+      const start = performance.now()
+      // Reserve cleanup time within the unchanged 25-second test budget.
+      const uiDeadline = start + 14_000
+      const preCloseDeadline = start + 16_000
+      const closeDeadline = start + 19_000
+      const finalDeadline = start + 21_000
+      const localExpect = expect.configure({ timeout: 2_000 })
+      const cleanupFailures: string[] = []
+      let originalFailed = false
+      let originalFailure: unknown
+      let contextClosed = false
+
+      try {
+        await withinUnknownDeletionDeadline(
+          guard.install(),
+          uiDeadline,
+          'Synthetic deletion guard registration timed out',
+        )
+        await withinUnknownDeletionDeadline(
+          (async () => {
+            page.setDefaultTimeout(2_000)
+            page.setDefaultNavigationTimeout(3_000)
+            await page.setViewportSize(viewport)
+            expect(page.viewportSize()).toEqual(viewport)
+            await page.goto('/sign-in')
+            await signIn(page, recoveryAddress, initialPassword)
+            const main = page.getByRole('main')
+            const account = main.getByText('Email: ' + recoveryAddress, {
+              exact: true,
+            })
+            const password = main.getByLabel('Current password')
+            const consent = main.getByRole('checkbox')
+            const submit = main.getByRole('button', {
+              name: 'Delete my account',
+            })
+            const cancel = main.getByRole('button', { name: 'Cancel deletion' })
+            const pending = main.getByRole('button', { name: 'Deleting…' })
+            const signOut = main.getByRole('button', { name: 'Sign out' })
+            const skip = page.getByRole('link', {
+              name: 'Skip to main content',
+            })
+            const alert = main.getByRole('alert')
+            const cleared = main.getByRole('status').filter({
+              hasText: 'Deletion form cleared.',
+            })
+            const confirmed = main.getByText(
+              /account deletion confirmed|account (?:was|has been) (?:permanently )?deleted/i,
+            )
+
+            await localExpect(page).toHaveURL(origin + '/account')
+            await localExpect(
+              main.getByRole('heading', { name: 'Your account' }),
+            ).toBeVisible()
+            await localExpect(
+              main.getByRole('heading', { name: 'Delete account' }),
+            ).toBeVisible()
+            await localExpect(account).toBeVisible()
+            await localExpect(password).toBeVisible()
+            await localExpect(consent).toBeVisible()
+            await localExpect(submit).toBeDisabled()
+            expect((await expectNoOverflow(page)).viewport).toBe(viewport.width)
+
+            // Normal fixture-only keyboard submission; the DELETE never reaches the API.
+            await password.fill('fixture-form-input')
+            await consent.check()
+            await localExpect(submit).toBeEnabled()
+            await localExpect(cancel).toBeEnabled()
+            await submit.focus()
+            await page.keyboard.press('Enter')
+            await localExpect
+              .poll(() => guard.snapshot().eligibleDeletes)
+              .toBe(1)
+            await localExpect(pending).toBeDisabled()
+            await localExpect(consent).toBeDisabled()
+            await localExpect(consent).toBeChecked()
+            await localExpect(password).toHaveJSProperty('readOnly', true)
+            await localExpect(cancel).toHaveCount(0)
+            await localExpect(cleared).toHaveCount(0)
+            await localExpect(confirmed).toHaveCount(0)
+            await localExpect(alert).toHaveCount(0)
+            await localExpect(account).toBeVisible()
+            await localExpect(page).toHaveURL(origin + '/account')
+            expect((await expectNoOverflow(page)).viewport).toBe(viewport.width)
+
+            // Reach the read-only password by ordinary keyboard navigation
+            // and attempt a repeat submit without bypassing disabled controls.
+            await skip.focus()
+            await page.keyboard.press('Enter')
+            await localExpect(main).toBeFocused()
+            await localExpect(page).toHaveURL(origin + '/account#auth-content')
+            await page.keyboard.press('Tab')
+            await localExpect(signOut).toBeFocused()
+            await page.keyboard.press('Tab')
+            await localExpect(password).toBeFocused()
+            await page.keyboard.press('Enter')
+            await localExpect(pending).toBeDisabled()
+            expect(guard.snapshot()).toMatchObject({
+              deleteAttempts: 1,
+              eligibleDeletes: 1,
+              unexpectedDeletes: 0,
+              additionalDeletes: 0,
+              fulfilledDeletes: 0,
+              logoutRequests: 0,
+            })
+
+            // Only now permit the synthetic unknown disposition.
+            guard.release()
+            await localExpect(alert).toHaveCount(1)
+            await localExpect(alert).toHaveText(
+              'We couldn’t confirm the deletion result. Do not retry yet; sign in or contact support to check your account.',
+            )
+            await localExpect(alert).not.toContainText(
+              'Account outcome unknown',
+            )
+            await localExpect
+              .poll(() => guard.snapshot().fulfilledDeletes)
+              .toBe(1)
+            await localExpect(password).toHaveValue('')
+            await localExpect(password).toHaveJSProperty('readOnly', true)
+            await localExpect(consent).toBeDisabled()
+            await localExpect(submit).toBeDisabled()
+            await localExpect(cancel).toHaveCount(0)
+            await localExpect(cleared).toHaveCount(0)
+            await localExpect(confirmed).toHaveCount(0)
+            await localExpect(account).toBeVisible()
+            await localExpect(page).toHaveURL(origin + '/account#auth-content')
+
+            await skip.focus()
+            await page.keyboard.press('Enter')
+            await localExpect(main).toBeFocused()
+            await localExpect(page).toHaveURL(origin + '/account#auth-content')
+            await page.keyboard.press('Tab')
+            await expectVisibleFocus(signOut, main)
+            await localExpect(alert).toBeVisible()
+            await localExpect(alert).toHaveAttribute('role', 'alert')
+            expect(page.viewportSize()).toEqual(viewport)
+            expect((await expectNoOverflow(page)).viewport).toBe(viewport.width)
+            expect(guard.snapshot()).toMatchObject({
+              deleteAttempts: 1,
+              eligibleDeletes: 1,
+              unexpectedDeletes: 0,
+              additionalDeletes: 0,
+              fulfilledDeletes: 1,
+              logoutRequests: 0,
+            })
+          })(),
+          uiDeadline,
+          'Synthetic deletion UI assertions exceeded their budget',
+        )
+      } catch (error) {
+        originalFailed = true
+        originalFailure = error
+      } finally {
+        // Release even if registration or any pending assertion fails.
+        guard.release()
+        try {
+          await guard.drain(preCloseDeadline)
+        } catch {
+          cleanupFailures.push('PRE_CLOSE_ROUTE_SETTLEMENT')
+        }
+        try {
+          // Both context routes remain registered. Do not unroute either.
+          await withinUnknownDeletionDeadline(
+            context.close(),
+            closeDeadline,
+            'Synthetic deletion owned context closure timed out',
+          )
+          contextClosed = true
+        } catch {
+          cleanupFailures.push('OWNED_CONTEXT_CLOSE')
+        }
+        try {
+          // Count any route entered during closure and finish its handler.
+          await guard.drain(finalDeadline)
+        } catch {
+          cleanupFailures.push('POST_CLOSE_ROUTE_SETTLEMENT')
+        }
+
+        const final = guard.snapshot()
+        try {
+          expect(contextClosed).toBe(true)
+          expect(final.entered).toBeGreaterThan(0)
+          expect(final.completed).toBe(final.entered)
+          expect(final).toMatchObject({
+            inFlight: 0,
+            handlerErrors: 0,
+            deleteAttempts: 1,
+            eligibleDeletes: 1,
+            unexpectedDeletes: 0,
+            additionalDeletes: 0,
+            fulfilledDeletes: 1,
+            abortedDeletes: 0,
+            unaccountedDeletes: 0,
+            logoutRequests: 0,
+            offOriginRequests: 0,
+          })
+          expect(cleanupFailures).toEqual([])
+        } catch (error) {
+          cleanupFailures.push('FINAL_CONTEXT_COUNTS')
+          if (!originalFailed) {
+            originalFailed = true
+            originalFailure = error
+          }
+        }
+        // Sanitized counts and closure status only; the auto fixture independently
+        // asserts its original blocked-off-origin count on teardown.
+        info.annotations.push({
+          type: 'synthetic-unknown-deletion-counts',
+          description: JSON.stringify({
+            width: viewport.width,
+            contextClosed,
+            ...final,
+            cleanupErrors: cleanupFailures.length,
+          }),
+        })
+      }
+
+      if (cleanupFailures.length !== 0) {
+        const cleanupError = new Error(
+          'Synthetic deletion cleanup failed: ' + cleanupFailures.join(', '),
+        )
+        if (originalFailed)
+          throw new AggregateError(
+            [originalFailure, cleanupError],
+            'Synthetic deletion browser test and cleanup failed',
+          )
+        throw cleanupError
+      }
+      if (originalFailed) throw originalFailure
+    },
+  )
+}
